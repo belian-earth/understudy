@@ -100,8 +100,13 @@ test_that("staggered variance: bootstrap is reproducible, jackknife deterministi
   td <- tidy(fit, conf.int = TRUE, method = "jackknife")
   expect_true(all(c("std.error", "conf.low", "conf.high") %in% names(td)))
 
-  # placebo is staged for later.
-  expect_error(vcov(fit, method = "placebo"), "not yet implemented")
+  # placebo works too (needs more never-treated than treated: 18 > 12 here).
+  set.seed(5)
+  p1 <- as.numeric(vcov(fit, method = "placebo", replications = 100))
+  set.seed(5)
+  p2 <- as.numeric(vcov(fit, method = "placebo", replications = 100))
+  expect_identical(p1, p2)
+  expect_gt(p1, 0)
 })
 
 test_that("staggered se = attaches inference reported by print", {

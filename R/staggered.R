@@ -125,17 +125,42 @@ staggered_se <- function(object, method, replications) {
     if (length(taus) == 0) NA_real_ else sum(ws * taus) / sum(ws)
   }
 
-  if (method == "placebo") {
-    cli::cli_abort(c(
-      "Placebo SE is not yet implemented for staggered adoption.",
-      "i" = "Use {.code method = \"bootstrap\"} or {.code \"jackknife\"}."
-    ))
-  } else if (method == "jackknife") {
+  if (method == "jackknife") {
     est <- vapply(seq_len(N), function(i) att_for(seq_len(N)[-i]), numeric(1))
     if (anyNA(est)) {
       return(staggered_na_warn("jackknife"))
     }
     sqrt(((N - 1) / N) * (N - 1) * stats::var(est))
+  } else if (method == "placebo") {
+    # Assign the observed cohort structure (same per-cohort counts) to randomly
+    # chosen never-treated units; the rest are placebo controls. Reuse fixed
+    # weights; aggregate with the real N_tr * T_post weights.
+    n_a <- vapply(cw, function(b) length(b$treated), integer(1))
+    N1 <- sum(n_a)
+    if (length(never) <= N1) {
+      cli::cli_warn(c(
+        "The {.val placebo} standard error needs more never-treated controls than treated units; returning NA.",
+        "i" = "Have {length(never)} controls and {N1} treated."
+      ))
+      return(NA_real_)
+    }
+    est <- numeric(replications)
+    for (b in seq_len(replications)) {
+      perm <- sample(never)
+      ctrl <- perm[(N1 + 1L):length(never)]
+      pos <- 0L
+      taus <- numeric(length(cw))
+      ws <- numeric(length(cw))
+      for (i in seq_along(cw)) {
+        trt <- perm[(pos + 1L):(pos + n_a[i])]
+        pos <- pos + n_a[i]
+        r <- placebo_cohort_tau(Y, never, ctrl, trt, cw[[i]]$omega, cw[[i]]$lambda, cw[[i]]$a, T)
+        taus[i] <- r$tau
+        ws[i] <- r$w
+      }
+      est[b] <- sum(ws * taus) / sum(ws)
+    }
+    sqrt((replications - 1) / replications) * stats::sd(est)
   } else {
     est <- numeric(replications)
     b <- 0L
@@ -148,6 +173,18 @@ staggered_se <- function(object, method, replications) {
     }
     sqrt((replications - 1) / replications) * stats::sd(est)
   }
+}
+
+# Fixed-weight cohort effect for a placebo design: explicit control and
+# (pseudo-)treated unit sets drawn from the never-treated pool.
+placebo_cohort_tau <- function(Y, never, ctrl_units, trt_units, omega_a, lambda_a, a, T) {
+  om <- omega_a[match(ctrl_units, never)]
+  om <- om / sum(om)
+  t1 <- T - (a - 1L)
+  colv <- c(-lambda_a, rep(1 / t1, t1))
+  rowv <- c(-om, rep(1 / length(trt_units), length(trt_units)))
+  yb <- rbind(Y[ctrl_units, , drop = FALSE], Y[trt_units, , drop = FALSE])
+  list(tau = as.numeric(rowv %*% yb %*% colv), w = length(trt_units) * t1)
 }
 
 staggered_na_warn <- function(method) {
