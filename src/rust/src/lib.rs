@@ -10,7 +10,7 @@ mod vcov;
 // This ensures exported functions are registered with R.
 // See corresponding C code in `entrypoint.c`.
 extendr_module! {
-    mod sdidrs;
+    mod understudy;
     use solver;
     use estimate;
     use covariates;

@@ -6,7 +6,7 @@ golden <- readRDS(test_path("fixtures", "california_golden.rds"))
 
 test_that("Rust Frank-Wolfe solver matches synthdid::sc.weight.fw (lambda problem)", {
   s <- golden$solver$lambda
-  out <- sdidrs:::sc_weight_fw(s$input, zeta = s$zeta, intercept = s$intercept,
+  out <- understudy:::sc_weight_fw(s$input, zeta = s$zeta, intercept = s$intercept,
                       lambda = NULL, min.decrease = s$min.decrease, max.iter = s$max.iter)
   expect_equal(length(out$lambda), length(s$lambda))
   expect_equal(out$lambda, s$lambda, tolerance = 1e-6)
@@ -15,7 +15,7 @@ test_that("Rust Frank-Wolfe solver matches synthdid::sc.weight.fw (lambda proble
 
 test_that("Rust Frank-Wolfe solver matches synthdid::sc.weight.fw (omega problem)", {
   s <- golden$solver$omega
-  out <- sdidrs:::sc_weight_fw(s$input, zeta = s$zeta, intercept = s$intercept,
+  out <- understudy:::sc_weight_fw(s$input, zeta = s$zeta, intercept = s$intercept,
                       lambda = NULL, min.decrease = s$min.decrease, max.iter = s$max.iter)
   expect_equal(out$lambda, s$lambda, tolerance = 1e-6)
   expect_equal(out$vals, s$vals, tolerance = 1e-6)

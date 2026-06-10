@@ -1,4 +1,4 @@
 library(testthat)
-library(sdidrs)
+library(understudy)
 
-test_check("sdidrs")
+test_check("understudy")

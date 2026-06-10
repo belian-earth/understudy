@@ -6,13 +6,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         # nolint start\n\
         \n\
         #' @usage NULL\n\
-        #' @useDynLib sdidrs, .registration = TRUE\n\
+        #' @useDynLib understudy, .registration = TRUE\n\
         NULL\n\
         \n\
     ";
     let footer = "# nolint end\n";
-    let wrappers = sdidrs::get_sdidrs_metadata()
-        .make_r_wrappers(true, "sdidrs")
+    let wrappers = understudy::get_understudy_metadata()
+        .make_r_wrappers(true, "understudy")
         .map_err(|e| format!("failed to generate wrappers: {e}"))?;
     std::fs::write(wrapper_path, format!("{header}{wrappers}{footer}"))
         .map_err(|e| format!("failed to write {wrapper_path}: {e}"))?;

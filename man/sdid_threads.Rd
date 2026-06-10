@@ -2,7 +2,7 @@
 % Please edit documentation in R/threads.R
 \name{sdid_threads}
 \alias{sdid_threads}
-\title{Threads used by sdidrs}
+\title{Threads used by sdid}
 \usage{
 sdid_threads(n)
 }

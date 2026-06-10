@@ -1,8 +1,8 @@
 # nocov start
 .onLoad <- function(libname, pkgname) {
-  n <- getOption("sdidrs.threads")
+  n <- getOption("understudy.threads")
   if (is.null(n)) {
-    env <- Sys.getenv("SDIDRS_NUM_THREADS", unset = "")
+    env <- Sys.getenv("UNDERSTUDY_NUM_THREADS", unset = "")
     if (nzchar(env)) {
       n <- as.integer(env)
     }

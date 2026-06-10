@@ -1,8 +1,8 @@
-# Inference with sdidrs ---------------------------------------------------------
+# Inference with sdid ---------------------------------------------------------
 # Draft for vignette("inference"). Standard errors, confidence intervals, the
 # tidy workflow, and parallelism.
 
-library(sdidrs)
+library(understudy)
 
 # A panel with several treated units so every SE method is defined.
 set.seed(42)

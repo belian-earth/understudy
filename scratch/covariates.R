@@ -2,7 +2,7 @@
 # Draft for vignette("covariates"). Time-varying covariates, plus the low-level
 # matrix interface for users who already hold their data as arrays.
 
-library(sdidrs)
+library(understudy)
 
 # --- Covariates from a long panel ---------------------------------------------
 # Build a small balanced panel with two covariates and simultaneous adoption.

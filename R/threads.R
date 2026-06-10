@@ -1,4 +1,4 @@
-#' Threads used by sdidrs
+#' Threads used by sdid
 #'
 #' Controls the number of threads used for the parallel variance refits in
 #' [vcov.sdid()]. Call with no argument to read the current count; call with `n`

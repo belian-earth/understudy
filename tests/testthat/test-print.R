@@ -38,7 +38,7 @@ test_that("summary returns estimate, se and dimensions", {
 test_that("synthdid_controls returns sorted, labelled weights", {
   s <- panel_matrices(california_prop99)
   e <- sdid(s$Y, s$N0, s$T0)
-  ctab <- sdidrs:::synthdid_controls(e, weight.type = "omega")
+  ctab <- understudy:::synthdid_controls(e, weight.type = "omega")
   expect_gte(nrow(ctab), 1)
   expect_true(all(diff(ctab[, 1]) <= 0))
   expect_false(is.null(rownames(ctab)))

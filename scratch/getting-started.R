@@ -1,8 +1,8 @@
-# Getting started with sdidrs ---------------------------------------------------
-# Draft for vignette("sdidrs"). Estimate a synthetic difference-in-differences
+# Getting started with sdid ---------------------------------------------------
+# Draft for vignette("sdid"). Estimate a synthetic difference-in-differences
 # effect from a long panel, inspect it, and plot it.
 
-library(sdidrs)
+library(understudy)
 
 # --- Data ---------------------------------------------------------------------
 # A long, balanced panel: one row per unit-time, with a 0/1 treatment flag that

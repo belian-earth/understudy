@@ -1,12 +1,12 @@
 # scratch.R --------------------------------------------------------------------
-# A playground for sdidrs: synthetic difference-in-differences with a Rust
+# A playground for sdid: synthetic difference-in-differences with a Rust
 # backend. Run top to bottom, or step through section by section.
 #
 #   library(devtools); load_all()      # to use the in-development source
 # or
-#   library(sdidrs)                    # to use the installed package
+#   library(understudy)                    # to use the installed package
 
-library(sdidrs)
+library(understudy)
 
 # ==============================================================================
 # 1. Data and reshaping
