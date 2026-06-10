@@ -1,6 +1,6 @@
 #' Variance of a synthetic difference-in-differences estimate
 #'
-#' Standard-error estimates for a fitted [synthdid_estimate()], following
+#' Standard-error estimates for a fitted [sdid()], following
 #' Arkhangelsky et al. (2021):
 #' \itemize{
 #'   \item `"bootstrap"` (Algorithm 2): resample units with replacement.
@@ -17,10 +17,10 @@
 #' an informative warning naming a method that would work; it never errors.
 #'
 #' Bootstrap and placebo replications are refit in parallel via Rust/rayon (see
-#' [sdid_set_threads()]). Resampling indices are drawn in R, so results are
+#' [sdid_threads()]). Resampling indices are drawn in R, so results are
 #' reproducible with [set.seed()] and match the reference implementation.
 #'
-#' @param object A `synthdid_estimate`.
+#' @param object A `sdid`.
 #' @param method Variance method; one of `"bootstrap"`, `"jackknife"`,
 #'   `"placebo"`, or `NULL` (the default) to choose automatically.
 #' @param replications Number of replications for bootstrap and placebo.
@@ -28,9 +28,9 @@
 #' @return A 1x1 variance matrix, row/column named `"att"`.
 #' @references Arkhangelsky, Athey, Hirshberg, Imbens, Wager (2021).
 #'   "Synthetic Difference-in-Differences."
-#' @method vcov synthdid_estimate
+#' @method vcov sdid
 #' @export
-vcov.synthdid_estimate <- function(object, method = NULL, replications = 200, ...) {
+vcov.sdid <- function(object, method = NULL, replications = 200, ...) {
   se <- standard_error(object, method, replications)
   matrix(se^2, dimnames = list("att", "att"))
 }
@@ -38,18 +38,18 @@ vcov.synthdid_estimate <- function(object, method = NULL, replications = 200, ..
 #' Confidence interval for a synthetic difference-in-differences estimate
 #'
 #' Normal-approximation interval `coef +/- z * se`, where the standard error
-#' follows [vcov.synthdid_estimate()] (including its automatic method selection
+#' follows [vcov.sdid()] (including its automatic method selection
 #' and warn-and-`NA` behaviour).
 #'
-#' @param object A `synthdid_estimate`.
+#' @param object A `sdid`.
 #' @param parm Ignored; the single parameter is the treatment effect `"att"`.
 #' @param level Confidence level.
-#' @param method,replications Passed to [vcov.synthdid_estimate()].
+#' @param method,replications Passed to [vcov.sdid()].
 #' @param ... Ignored.
 #' @return A 1x2 matrix with the lower and upper bounds, row named `"att"`.
-#' @method confint synthdid_estimate
+#' @method confint sdid
 #' @export
-confint.synthdid_estimate <- function(object, parm, level = 0.95, method = NULL,
+confint.sdid <- function(object, parm, level = 0.95, method = NULL,
                                       replications = 200, ...) {
   est <- as.numeric(object)
   se <- sqrt(diag(vcov(object, method = method, replications = replications)))
@@ -57,18 +57,6 @@ confint.synthdid_estimate <- function(object, parm, level = 0.95, method = NULL,
   ci <- est + se * stats::qnorm(c(a, 1 - a))
   pct <- paste(format(100 * c(a, 1 - a), trim = TRUE, scientific = FALSE), "%")
   matrix(ci, nrow = 1, dimnames = list("att", pct))
-}
-
-#' Standard error of a synthetic difference-in-differences estimate
-#'
-#' Convenience wrapper returning the standard error (the square root of
-#' [vcov.synthdid_estimate()]).
-#'
-#' @param ... Arguments passed to [vcov.synthdid_estimate()].
-#' @return A 1x1 matrix of standard errors.
-#' @export
-synthdid_se <- function(...) {
-  sqrt(stats::vcov(...))
 }
 
 # --- method selection + graceful NA ----------------------------------------
@@ -85,15 +73,15 @@ standard_error <- function(object, method, replications) {
   method <- if (is.null(method)) {
     select_se_method(object)
   } else {
-    match.arg(method, c("bootstrap", "jackknife", "placebo"))
+    rlang::arg_match(method, c("bootstrap", "jackknife", "placebo"))
   }
-  se <- tryCatch(
+  se <- rlang::try_fetch(
     switch(method,
       bootstrap = bootstrap_se(object, replications),
       jackknife = jackknife_se(object),
       placebo   = placebo_se(object, replications)
     ),
-    error = function(e) NA_real_
+    error = function(cnd) NA_real_
   )
   if (is.na(se)) {
     setup <- attr(object, "setup")

@@ -29,6 +29,6 @@ synthetic difference-in-differences. California adopted Proposition 99 in
 }
 \examples{
 setup <- panel_matrices(california_prop99)
-synthdid_estimate(setup$Y, setup$N0, setup$T0)
+sdid(setup$Y, setup$N0, setup$T0)
 }
 \keyword{datasets}

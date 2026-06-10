@@ -17,5 +17,5 @@
 #'   package and reproduced here for cross-validation.
 #' @examples
 #' setup <- panel_matrices(california_prop99)
-#' synthdid_estimate(setup$Y, setup$N0, setup$T0)
+#' sdid(setup$Y, setup$N0, setup$T0)
 "california_prop99"

@@ -2,10 +2,10 @@
 
 test_that("sdid matches the matrix interface", {
   setup <- panel_matrices(california_prop99)
-  e_mat <- synthdid_estimate(setup$Y, setup$N0, setup$T0)
+  e_mat <- sdid(setup$Y, setup$N0, setup$T0)
   e_df <- sdid(california_prop99, outcome = PacksPerCapita, unit = State,
                time = Year, treatment = treated)
-  expect_s3_class(e_df, "synthdid_estimate")
+  expect_s3_class(e_df, "sdid")
   expect_equal(as.numeric(e_df), as.numeric(e_mat))
 })
 
@@ -42,7 +42,7 @@ test_that("sdid handles covariates via bare names and strings identically", {
 
   setup <- panel_matrices(cov_panel, unit = unit, time = year, outcome = y,
                           treatment = treated, covariates = c(x1, x2))
-  e <- synthdid_estimate(setup$Y, setup$N0, setup$T0, X = setup$X)
+  e <- sdid(setup$Y, setup$N0, setup$T0, X = setup$X)
   expect_equal(as.numeric(a), as.numeric(e))
 })
 

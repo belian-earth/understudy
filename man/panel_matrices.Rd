@@ -28,9 +28,10 @@ of bare names (\code{c(price, income)}) or a vector of strings
 \code{FALSE}, rows keep their unit ordering.}
 }
 \value{
-A list with \code{Y} (outcome matrix), \code{N0}, \code{T0}, \code{W} (the treatment
-indicator matrix in the same layout as \code{Y}), and \code{X} (an \verb{N x T x C}
-covariate array, with \code{C = 0} when no covariates are given).
+An \link{sdid_panel} object (a list with class \code{sdid_panel}) holding \code{Y}
+(outcome matrix), \code{N0}, \code{T0}, \code{W} (the treatment indicator matrix in the
+same layout as \code{Y}), and \code{X} (an \verb{N x T x C} covariate array, \code{C = 0} when
+no covariates are given). Pass it straight to \code{\link[=sdid]{sdid()}}.
 }
 \description{
 Reshapes a balanced long panel into the wide matrix layout the estimators
@@ -48,4 +49,7 @@ treatment adoption.
 panel_matrices(california_prop99)
 # Lazy column references also work:
 panel_matrices(california_prop99, unit = State, time = Year)
+}
+\seealso{
+\code{\link[=sdid]{sdid()}}
 }

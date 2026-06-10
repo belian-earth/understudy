@@ -18,9 +18,11 @@
 #'   (`c("price", "income")`) - all of one kind, not a mix.
 #' @param treated_last Logical; sort treated units to the last rows of `Y`. If
 #'   `FALSE`, rows keep their unit ordering.
-#' @return A list with `Y` (outcome matrix), `N0`, `T0`, `W` (the treatment
-#'   indicator matrix in the same layout as `Y`), and `X` (an `N x T x C`
-#'   covariate array, with `C = 0` when no covariates are given).
+#' @return An [sdid_panel] object (a list with class `sdid_panel`) holding `Y`
+#'   (outcome matrix), `N0`, `T0`, `W` (the treatment indicator matrix in the
+#'   same layout as `Y`), and `X` (an `N x T x C` covariate array, `C = 0` when
+#'   no covariates are given). Pass it straight to [sdid()].
+#' @seealso [sdid()]
 #' @export
 #' @examples
 #' panel_matrices(california_prop99)
@@ -88,8 +90,44 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
     X[, , k] <- matrix(panel[[covariates[k]]], num.units, num.years, byrow = TRUE)
   }
 
-  list(Y = Y[unit.order, ], N0 = N0, T0 = T0, W = W[unit.order, ],
-       X = X[unit.order, , , drop = FALSE])
+  structure(
+    list(Y = Y[unit.order, ], N0 = N0, T0 = T0, W = W[unit.order, ],
+         X = X[unit.order, , , drop = FALSE]),
+    class = "sdid_panel"
+  )
+}
+
+#' The sdid_panel object
+#'
+#' [panel_matrices()] returns an `sdid_panel`: the wide matrices a synthdid fit
+#' needs, bundled so they print clearly and pipe straight into [sdid()]. It is a
+#' list with elements `Y` (outcome matrix, controls first and treated last),
+#' `N0`, `T0`, `W` (treatment indicators), and `X` (covariate array).
+#'
+#' @param x An `sdid_panel`.
+#' @param ... Ignored.
+#' @return `x`, invisibly (for `print`).
+#' @name sdid_panel
+NULL
+
+#' @rdname sdid_panel
+#' @method print sdid_panel
+#' @export
+print.sdid_panel <- function(x, ...) {
+  N <- nrow(x$Y)
+  T <- ncol(x$Y)
+  ncov <- dim(x$X)[3]
+  lines <- cli::cli_fmt({
+    cli::cli_rule(left = "{.strong sdid panel}")
+    cli::cli_dl(c(
+      "Units" = "{N} ({x$N0} control, {N - x$N0} treated)",
+      "Periods" = "{T} ({x$T0} pre, {T - x$T0} post)",
+      "Covariates" = "{ncov}"
+    ))
+  })
+  cat(lines, sep = "\n")
+  cat("\n")
+  invisible(x)
 }
 
 # Resolve a lazily-captured column reference (bare name, string, or position)

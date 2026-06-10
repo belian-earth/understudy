@@ -1,12 +1,12 @@
 #' Format a synthdid estimate as a one-line string
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param digits Digits for the estimate.
 #' @param ... Ignored.
 #' @return A length-one character string.
-#' @method format synthdid_estimate
+#' @method format sdid
 #' @export
-format.synthdid_estimate <- function(x, digits = 4, ...) {
+format.sdid <- function(x, digits = 4, ...) {
   setup <- attr(x, "setup")
   N0 <- setup$N0
   T0 <- setup$T0
@@ -22,16 +22,16 @@ format.synthdid_estimate <- function(x, digits = 4, ...) {
 #' Renders the estimate, the study design, the effective (weight-concentration
 #' adjusted) sample sizes, and the most influential unit and time weights.
 #' Standard errors are not computed here; use [summary()] or
-#' [vcov.synthdid_estimate()].
+#' [vcov.sdid()].
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param digits Digits for the estimate.
 #' @param top Number of influential unit/time weights to list.
 #' @param ... Ignored.
 #' @return `x`, invisibly.
-#' @method print synthdid_estimate
+#' @method print sdid
 #' @export
-print.synthdid_estimate <- function(x, digits = 4, top = 3, ...) {
+print.sdid <- function(x, digits = 4, top = 3, ...) {
   setup <- attr(x, "setup")
   weights <- attr(x, "weights")
   Y <- setup$Y
@@ -44,9 +44,9 @@ print.synthdid_estimate <- function(x, digits = 4, top = 3, ...) {
   ncov <- dim(setup$X)[3]
 
   label <- switch(attr(x, "estimator"),
-    synthdid_estimate = "Synthetic diff-in-diff",
-    sc_estimate = "Synthetic control",
-    did_estimate = "Difference-in-differences",
+    sdid = "Synthetic diff-in-diff",
+    sc = "Synthetic control",
+    did = "Difference-in-differences",
     "synthdid estimate"
   )
 
@@ -68,8 +68,12 @@ print.synthdid_estimate <- function(x, digits = 4, top = 3, ...) {
 
   # Render through cli, then emit to stdout so the method behaves like a
   # standard print() (capturable via capture.output / expect_output).
+  cl <- attr(x, "call")
   lines <- cli::cli_fmt({
     cli::cli_rule(left = "{.strong {label}}")
+    if (!is.null(cl)) {
+      cli::cli_text("{.emph Call} {.code {deparse1(cl)}}")
+    }
     cli::cli_dl(items)
     if (is.null(inf)) {
       cli::cli_text("{.emph Standard errors via {.fn summary} or {.fn vcov}}")

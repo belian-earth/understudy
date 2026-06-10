@@ -2,7 +2,7 @@
 
 test_that("accessors return the estimate and weights", {
   s <- panel_matrices(california_prop99)
-  e <- synthdid_estimate(s$Y, s$N0, s$T0)
+  e <- sdid(s$Y, s$N0, s$T0)
   expect_named(coef(e), "att")
   expect_equal(unname(coef(e)), as.numeric(e))
   expect_length(omega(e), s$N0)
@@ -13,7 +13,7 @@ test_that("accessors return the estimate and weights", {
 
 test_that("vcov auto-selects, names 'att', and warns to NA when undefined", {
   s <- panel_matrices(california_prop99)
-  e <- synthdid_estimate(s$Y, s$N0, s$T0)
+  e <- sdid(s$Y, s$N0, s$T0)
   set.seed(1)
   v <- vcov(e) # single treated -> auto placebo
   expect_equal(dim(v), c(1L, 1L))
@@ -27,7 +27,7 @@ test_that("vcov auto-selects, names 'att', and warns to NA when undefined", {
 test_that("confint has the right shape and brackets the estimate", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi
-  e <- synthdid_estimate(m$Y, m$N0, m$T0)
+  e <- sdid(m$Y, m$N0, m$T0)
   ci <- confint(e, method = "jackknife")
   expect_equal(dim(ci), c(1L, 2L))
   expect_equal(rownames(ci), "att")
@@ -39,7 +39,7 @@ test_that("confint has the right shape and brackets the estimate", {
 test_that("tidy / glance / augment follow broom conventions", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi
-  e <- synthdid_estimate(m$Y, m$N0, m$T0)
+  e <- sdid(m$Y, m$N0, m$T0)
 
   td <- tidy(e)
   expect_s3_class(td, "tbl_df")
@@ -64,7 +64,7 @@ test_that("tidy / glance / augment follow broom conventions", {
 test_that("predict / fitted / residuals describe the counterfactual", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi
-  e <- synthdid_estimate(m$Y, m$N0, m$T0)
+  e <- sdid(m$Y, m$N0, m$T0)
   p <- predict(e)
   expect_length(p, ncol(m$Y))
   expect_identical(unname(fitted(e)), unname(p))
@@ -77,7 +77,7 @@ test_that("se attached at fit is reported by tidy and print", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi
   set.seed(1)
-  e <- synthdid_estimate(m$Y, m$N0, m$T0, se = "jackknife")
+  e <- sdid(m$Y, m$N0, m$T0, se = "jackknife")
   expect_true("std.error" %in% names(tidy(e)))
   expect_output(print(e), "Std. error")
 })

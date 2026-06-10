@@ -7,21 +7,21 @@ vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
 
 test_that("placebo SE matches upstream (single treated unit)", {
   ca <- vg$california
-  e <- synthdid_estimate(ca$Y, ca$N0, ca$T0)
+  e <- sdid(ca$Y, ca$N0, ca$T0)
   set.seed(ca$seed)
-  se <- as.numeric(synthdid_se(e, method = "placebo", replications = ca$replications))
+  se <- as.numeric(sqrt(vcov(e, method = "placebo", replications = ca$replications)))
   expect_equal(se, ca$placebo_se, tolerance = 1e-6)
 })
 
 test_that("all variance methods match upstream (multi-treated panel)", {
   m <- vg$multi
-  e <- synthdid_estimate(m$Y, m$N0, m$T0)
+  e <- sdid(m$Y, m$N0, m$T0)
 
   set.seed(m$seed)
-  boot <- as.numeric(synthdid_se(e, method = "bootstrap", replications = m$replications))
-  jack <- as.numeric(synthdid_se(e, method = "jackknife"))
+  boot <- as.numeric(sqrt(vcov(e, method = "bootstrap", replications = m$replications)))
+  jack <- as.numeric(sqrt(vcov(e, method = "jackknife")))
   set.seed(m$seed)
-  plac <- as.numeric(synthdid_se(e, method = "placebo", replications = m$replications))
+  plac <- as.numeric(sqrt(vcov(e, method = "placebo", replications = m$replications)))
 
   expect_equal(boot, m$bootstrap_se, tolerance = 1e-6)
   expect_equal(jack, m$jackknife_se, tolerance = 1e-6)
@@ -30,25 +30,25 @@ test_that("all variance methods match upstream (multi-treated panel)", {
 
 test_that("variance is invariant to thread count", {
   m <- vg$multi
-  e <- synthdid_estimate(m$Y, m$N0, m$T0)
-  old <- sdid_get_threads()
-  on.exit(sdid_set_threads(old), add = TRUE)
+  e <- sdid(m$Y, m$N0, m$T0)
+  old <- sdid_threads()
+  on.exit(sdid_threads(old), add = TRUE)
 
-  sdid_set_threads(1)
+  sdid_threads(1)
   set.seed(m$seed)
-  s1 <- as.numeric(synthdid_se(e, method = "bootstrap", replications = m$replications))
-  sdid_set_threads(4)
+  s1 <- as.numeric(sqrt(vcov(e, method = "bootstrap", replications = m$replications)))
+  sdid_threads(4)
   set.seed(m$seed)
-  s4 <- as.numeric(synthdid_se(e, method = "bootstrap", replications = m$replications))
+  s4 <- as.numeric(sqrt(vcov(e, method = "bootstrap", replications = m$replications)))
 
   expect_identical(s1, s4)
 })
 
 test_that("bootstrap and jackknife warn and return NA with a single treated unit", {
   ca <- vg$california
-  e <- synthdid_estimate(ca$Y, ca$N0, ca$T0)
-  expect_warning(b <- synthdid_se(e, method = "bootstrap"), "undefined")
-  expect_warning(j <- synthdid_se(e, method = "jackknife"), "undefined")
+  e <- sdid(ca$Y, ca$N0, ca$T0)
+  expect_warning(b <- sqrt(vcov(e, method = "bootstrap")), "undefined")
+  expect_warning(j <- sqrt(vcov(e, method = "jackknife")), "undefined")
   expect_true(is.na(as.numeric(b)))
   expect_true(is.na(as.numeric(j)))
 })
@@ -56,7 +56,7 @@ test_that("bootstrap and jackknife warn and return NA with a single treated unit
 test_that("placebo warns and returns NA when controls do not outnumber treated", {
   m <- vg$multi
   # Flip the layout so there are fewer controls than treated units.
-  e <- synthdid_estimate(m$Y, nrow(m$Y) - m$N0, m$T0)
-  expect_warning(s <- synthdid_se(e, method = "placebo"), "Placebo")
+  e <- sdid(m$Y, nrow(m$Y) - m$N0, m$T0)
+  expect_warning(s <- sqrt(vcov(e, method = "placebo")), "Placebo")
   expect_true(is.na(as.numeric(s)))
 })

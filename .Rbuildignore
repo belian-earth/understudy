@@ -8,3 +8,7 @@
 ^src/Makevars\.win$
 ^data-raw$
 ^scratch\.R$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^scratch$

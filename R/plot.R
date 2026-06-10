@@ -5,7 +5,7 @@
 #'   \item{`"trajectory"` (default)}{the observed treated average against the
 #'     synthetic-control counterfactual over time, with a marker at treatment
 #'     onset. The counterfactual is the DiD-aligned synthetic control (see
-#'     [predict.synthdid_estimate()]), so the lines track over the pre-period
+#'     [predict.sdid()]), so the lines track over the pre-period
 #'     and the post-period gap is the estimated effect.}
 #'   \item{`"weights"`}{the non-zero unit weights, largest first.}
 #' }
@@ -13,15 +13,15 @@
 #' Trajectory lines are drawn with \pkg{tinyplot} (base graphics under the
 #' hood), so you can annotate the result with base calls.
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param type `"trajectory"` or `"weights"`.
 #' @param top For `type = "weights"`, the maximum number of units to show.
 #' @param ... Passed to the underlying plot call.
 #' @return `x`, invisibly.
-#' @method plot synthdid_estimate
+#' @method plot sdid
 #' @export
-plot.synthdid_estimate <- function(x, type = c("trajectory", "weights"), top = 20, ...) {
-  type <- match.arg(type)
+plot.sdid <- function(x, type = c("trajectory", "weights"), top = 20, ...) {
+  type <- rlang::arg_match(type)
   switch(type,
     trajectory = plot_trajectory(x, ...),
     weights = plot_weights(x, top = top, ...)
@@ -33,7 +33,7 @@ plot_trajectory <- function(x, ...) {
   p <- sdid_paths(x)
   T0 <- attr(x, "setup")$T0
   label <- switch(attr(x, "estimator"),
-    synthdid_estimate = "Synthetic diff-in-diff",
+    sdid = "Synthetic diff-in-diff",
     sc_estimate = "Synthetic control",
     did_estimate = "Difference-in-differences",
     "synthdid"

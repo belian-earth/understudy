@@ -21,14 +21,14 @@ test_that("Rust Frank-Wolfe solver matches synthdid::sc.weight.fw (omega problem
   expect_equal(out$vals, s$vals, tolerance = 1e-6)
 })
 
-test_that("synthdid_estimate reproduces the canonical California Prop 99 estimate", {
-  e <- synthdid_estimate(golden$Y, golden$N0, golden$T0)
+test_that("sdid reproduces the canonical California Prop 99 estimate", {
+  e <- sdid(golden$Y, golden$N0, golden$T0)
   expect_equal(as.numeric(e), golden$estimate, tolerance = 1e-5)
   expect_equal(as.numeric(e), -15.60383, tolerance = 1e-4)
 })
 
 test_that("fitted weights match the reference", {
-  e <- synthdid_estimate(golden$Y, golden$N0, golden$T0)
+  e <- sdid(golden$Y, golden$N0, golden$T0)
   w <- attr(e, "weights")
   expect_equal(w$lambda, golden$weights$lambda, tolerance = 1e-5)
   expect_equal(w$omega, golden$weights$omega, tolerance = 1e-5)

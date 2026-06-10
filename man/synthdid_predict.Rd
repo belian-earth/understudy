@@ -2,19 +2,19 @@
 % Please edit documentation in R/predict.R
 \name{synthdid_predict}
 \alias{synthdid_predict}
-\alias{predict.synthdid_estimate}
-\alias{fitted.synthdid_estimate}
-\alias{residuals.synthdid_estimate}
+\alias{predict.sdid}
+\alias{fitted.sdid}
+\alias{residuals.sdid}
 \title{Synthetic-control counterfactual for a synthdid estimate}
 \usage{
-\method{predict}{synthdid_estimate}(object, ...)
+\method{predict}{sdid}(object, ...)
 
-\method{fitted}{synthdid_estimate}(object, ...)
+\method{fitted}{sdid}(object, ...)
 
-\method{residuals}{synthdid_estimate}(object, ...)
+\method{residuals}{sdid}(object, ...)
 }
 \arguments{
-\item{object}{A \code{synthdid_estimate}.}
+\item{object}{A \code{sdid}.}
 
 \item{...}{Ignored.}
 }

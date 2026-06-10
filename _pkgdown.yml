@@ -1,0 +1,53 @@
+url: https://belian-earth.github.io/sdidrs/
+
+template:
+  bootstrap: 5
+
+reference:
+- title: Estimation
+  desc: >
+    Fit synthetic difference-in-differences (and its synthetic-control and
+    difference-in-differences variants) from a long panel, a panel object, or
+    matrices.
+  contents:
+  - sdid
+  - panel_matrices
+  - sdid_panel
+
+- title: Inference
+  desc: Standard errors and confidence intervals (bootstrap, jackknife, placebo).
+  contents:
+  - vcov.sdid
+  - confint.sdid
+
+- title: Inspect and extract
+  desc: Summaries, fitted weights, and the synthetic-control counterfactual.
+  contents:
+  - print.sdid
+  - summary.sdid
+  - format.sdid
+  - coef.sdid
+  - weights.sdid
+  - synthdid_weights
+  - synthdid_predict
+
+- title: Tidy (broom)
+  desc: broom methods returning tibbles that compose with the tidyverse.
+  contents:
+  - tidy.sdid
+  - glance.sdid
+  - augment.sdid
+  - reexports
+
+- title: Plot
+  contents:
+  - plot.sdid
+
+- title: Parallelism
+  desc: Control the threads used for variance refits.
+  contents:
+  - sdid_threads
+
+- title: Data
+  contents:
+  - california_prop99

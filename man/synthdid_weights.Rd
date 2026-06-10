@@ -14,7 +14,7 @@ lambda(x)
 betas(x)
 }
 \arguments{
-\item{x}{A \code{synthdid_estimate}.}
+\item{x}{A \code{sdid}.}
 }
 \value{
 A numeric vector.
@@ -25,7 +25,7 @@ Accessors for the fitted weight vectors: \code{omega} (unit weights), \code{lamb
 \code{\link[base:beta]{base::beta()}}).
 }
 \examples{
-e <- synthdid_estimate(panel_matrices(california_prop99)$Y, 38, 19)
+e <- sdid(panel_matrices(california_prop99)$Y, 38, 19)
 head(omega(e))
 lambda(e)
 }

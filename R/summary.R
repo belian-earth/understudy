@@ -3,17 +3,18 @@
 #' Returns a table of the units (or time periods) with the largest weights,
 #' sorted by weight and truncated to those that carry most of the mass.
 #'
-#' @param estimates A `synthdid_estimate`, or a list of them.
+#' @param estimates A `sdid`, or a list of them.
 #' @param sort.by Index of the estimate to sort by. Default 1.
 #' @param mass Keep rows until their cumulative weight reaches `mass`. Default 0.9.
 #' @param weight.type `"omega"` for unit weights, `"lambda"` for time weights.
 #' @return A matrix of weights with one column per estimate, row names taken
 #'   from the unit or time labels of `Y`.
-#' @export
+#' @keywords internal
+#' @noRd
 synthdid_controls <- function(estimates, sort.by = 1, mass = 0.9,
                               weight.type = c("omega", "lambda")) {
-  weight.type <- match.arg(weight.type)
-  if (inherits(estimates, "synthdid_estimate")) {
+  weight.type <- rlang::arg_match(weight.type)
+  if (inherits(estimates, "sdid")) {
     estimates <- list(estimates)
   }
   if (is.null(names(estimates))) {
@@ -39,7 +40,7 @@ synthdid_controls <- function(estimates, sort.by = 1, mass = 0.9,
 
 #' Summarize a synthdid estimate
 #'
-#' @param object A `synthdid_estimate`.
+#' @param object A `sdid`.
 #' @param weight.digits Digits for rounding the weight tables and effective sizes.
 #' @param fast If `TRUE`, use the jackknife standard error (faster) instead of
 #'   the bootstrap.
@@ -47,9 +48,9 @@ synthdid_controls <- function(estimates, sort.by = 1, mass = 0.9,
 #' @return A list with the `estimate`, its standard error `se`, the influential
 #'   `controls` and `periods` weight tables, and the design `dimensions`
 #'   (treated/control counts and effective, weight-concentration-adjusted sizes).
-#' @method summary synthdid_estimate
+#' @method summary sdid
 #' @export
-summary.synthdid_estimate <- function(object, weight.digits = 3, fast = FALSE, ...) {
+summary.sdid <- function(object, weight.digits = 3, fast = FALSE, ...) {
   setup <- attr(object, "setup")
   weights <- attr(object, "weights")
   Y <- setup$Y

@@ -1,71 +1,23 @@
-#' Synthetic difference-in-differences estimate
-#'
-#' Computes the synthetic difference-in-differences (SDID) treatment-effect
-#' estimate of Arkhangelsky et al. (2021). A parity-focused port of
-#' `synthdid::synthdid_estimate()`; the full estimate pipeline (collapsing,
-#' the two-pass Frank-Wolfe weight solve, and the final contraction) runs in
-#' Rust, while argument handling and the result object are managed in R.
-#'
-#' The outcome matrix `Y` must be arranged with control units in the first
-#' `N0` rows and treated units last, and pre-treatment periods in the first
-#' `T0` columns. [panel_matrices()] produces this layout from a long panel.
-#'
-#' @param Y Numeric `N x T` outcome matrix (units by time).
-#' @param N0 Number of control units (the first `N0` rows of `Y`).
-#' @param T0 Number of pre-treatment periods (the first `T0` columns of `Y`).
-#' @param X Optional `N x T x C` array of time-varying covariates. With one or
-#'   more covariates the coefficients are fit jointly with the weights and the
-#'   outcome is adjusted before contraction. Defaults to no covariates.
-#' @param noise.level Estimate of outcome noise; defaults to the standard
-#'   deviation of first differences within the pre-treatment control block.
-#' @param eta.omega,eta.lambda Regularisation multipliers for the unit and time
-#'   weights. Defaults follow the reference implementation.
-#' @param zeta.omega,zeta.lambda Regularisation levels; default to the `eta`
-#'   values scaled by `noise.level`.
-#' @param omega.intercept,lambda.intercept Logical; include an intercept
-#'   (column/row demeaning) when solving for the respective weights.
-#' @param weights Optional list with elements `omega` and/or `lambda` to fix
-#'   weights or warm-start the solve.
-#' @param update.omega,update.lambda Logical; whether to solve for each weight
-#'   vector. Default to solving whenever the weight is not supplied.
-#' @param min.decrease Frank-Wolfe stopping tolerance.
-#' @param max.iter Maximum Frank-Wolfe iterations after sparsification.
-#' @param sparsify Either `NULL` to disable sparsification or the default
-#'   thresholding function. Only the default behaviour is supported; a custom
-#'   function is treated as the default.
-#' @param max.iter.pre.sparsify Iterations for the warm-up solve.
-#' @param se Optionally attach a standard error at fit time: `TRUE` to choose
-#'   the method automatically (see [vcov.synthdid_estimate()]), or a method name
-#'   (`"bootstrap"`, `"jackknife"`, `"placebo"`). `NULL` (default) computes no
-#'   standard error. Draws use the current RNG, so set [set.seed()] for
-#'   reproducibility.
-#' @param se.replications Replications for the attached standard error.
-#'
-#' @return A scalar of class `synthdid_estimate` carrying the fitted `weights`,
-#'   the `setup` data, and the solver `opts` as attributes.
-#'
-#' @references Arkhangelsky, Athey, Hainmueller, Imbens, Wager (2021).
-#'   "Synthetic Difference-in-Differences." American Economic Review.
-#' @seealso [sc_estimate()], [did_estimate()], [panel_matrices()], [vcov.synthdid_estimate()]
-#' @export
-#' @examples
-#' setup <- panel_matrices(california_prop99)
-#' synthdid_estimate(setup$Y, setup$N0, setup$T0)
-synthdid_estimate <- function(Y, N0, T0,
-                              X = array(dim = c(dim(Y), 0)),
-                              noise.level = stats::sd(apply(Y[1:N0, 1:T0, drop = FALSE], 1, diff)),
-                              eta.omega = ((nrow(Y) - N0) * (ncol(Y) - T0))^(1 / 4),
-                              eta.lambda = 1e-6,
-                              zeta.omega = eta.omega * noise.level,
-                              zeta.lambda = eta.lambda * noise.level,
-                              omega.intercept = TRUE, lambda.intercept = TRUE,
-                              weights = list(omega = NULL, lambda = NULL),
-                              update.omega = is.null(weights$omega),
-                              update.lambda = is.null(weights$lambda),
-                              min.decrease = 1e-5 * noise.level, max.iter = 1e4,
-                              sparsify = sparsify_function,
-                              max.iter.pre.sparsify = 100,
-                              se = NULL, se.replications = 200) {
+# Internal estimation engine. The user-facing verb is the sdid() generic
+# (R/sdid.R); this does the work: validate, run the Rust solver (collapsing,
+# the two-pass Frank-Wolfe solve, the contraction), and assemble the `sdid`
+# object. Faithful to the maths of Arkhangelsky et al. (2021).
+sdid_fit <- function(Y, N0, T0,
+                     X = array(dim = c(dim(Y), 0)),
+                     noise.level = stats::sd(apply(Y[1:N0, 1:T0, drop = FALSE], 1, diff)),
+                     eta.omega = ((nrow(Y) - N0) * (ncol(Y) - T0))^(1 / 4),
+                     eta.lambda = 1e-6,
+                     zeta.omega = eta.omega * noise.level,
+                     zeta.lambda = eta.lambda * noise.level,
+                     omega.intercept = TRUE, lambda.intercept = TRUE,
+                     weights = list(omega = NULL, lambda = NULL),
+                     update.omega = is.null(weights$omega),
+                     update.lambda = is.null(weights$lambda),
+                     min.decrease = 1e-5 * noise.level, max.iter = 1e4,
+                     sparsify = sparsify_function,
+                     max.iter.pre.sparsify = 100,
+                     se = NULL, se.replications = 200,
+                     estimator = "sdid", call = NULL) {
   if (!is.matrix(Y)) {
     cli::cli_abort("{.arg Y} must be a matrix.")
   }
@@ -126,20 +78,32 @@ synthdid_estimate <- function(Y, N0, T0,
     )
   }
 
-  estimate <- new_synthdid_estimate(
+  estimate <- new_sdid(
     matrix(fit$estimate),
-    estimator = "synthdid_estimate",
+    estimator = estimator,
     weights = out.weights,
     setup = list(Y = Y, X = X, N0 = N0, T0 = T0),
     opts = list(zeta.omega = zeta.omega, zeta.lambda = zeta.lambda,
                 omega.intercept = omega.intercept, lambda.intercept = lambda.intercept,
                 update.omega = update.omega, update.lambda = update.lambda,
-                min.decrease = min.decrease, max.iter = max.iter)
+                min.decrease = min.decrease, max.iter = max.iter),
+    call = call
   )
   if (!isFALSE(se) && !is.null(se)) {
     attr(estimate, "inference") <- attach_inference(estimate, se, se.replications)
   }
   estimate
+}
+
+# Translate a method ("sdid"/"sc"/"did") into the weight/regularisation preset
+# that defines that estimator. User-supplied `...` overrides the preset.
+method_preset <- function(method, N0, T0) {
+  switch(method,
+    sdid = list(),
+    sc = list(eta.omega = 1e-6, omega.intercept = FALSE,
+              weights = list(lambda = rep(0, T0))),
+    did = list(weights = list(lambda = rep(1 / T0, T0), omega = rep(1 / N0, N0)))
+  )
 }
 
 # Compute a standard error to carry with the estimate. `se` is TRUE (auto
@@ -151,48 +115,15 @@ attach_inference <- function(object, se, replications) {
        se = standard_error(object, method, replications))
 }
 
-#' Synthetic control estimate
-#'
-#' Special case of [synthdid_estimate()] that fixes the time weights to zero
-#' and drops the unit intercept, recovering the synthetic control estimator.
-#'
-#' @inheritParams synthdid_estimate
-#' @param eta.omega Regularisation multiplier for the unit weights.
-#' @param ... Passed to [synthdid_estimate()].
-#' @return A `synthdid_estimate` object.
-#' @export
-sc_estimate <- function(Y, N0, T0, eta.omega = 1e-6, ...) {
-  estimate <- synthdid_estimate(Y, N0, T0, eta.omega = eta.omega,
-                                weights = list(lambda = rep(0, T0)),
-                                omega.intercept = FALSE, ...)
-  attr(estimate, "estimator") <- "sc_estimate"
-  estimate
-}
-
-#' Difference-in-differences estimate
-#'
-#' Special case of [synthdid_estimate()] that fixes uniform unit and time
-#' weights, recovering the classical difference-in-differences estimator.
-#'
-#' @inheritParams synthdid_estimate
-#' @param ... Passed to [synthdid_estimate()].
-#' @return A `synthdid_estimate` object.
-#' @export
-did_estimate <- function(Y, N0, T0, ...) {
-  estimate <- synthdid_estimate(Y, N0, T0,
-                                weights = list(lambda = rep(1 / T0, T0), omega = rep(1 / N0, N0)), ...)
-  attr(estimate, "estimator") <- "did_estimate"
-  estimate
-}
-
 # --- internal helpers -------------------------------------------------------
 
-new_synthdid_estimate <- function(estimate, estimator, weights, setup, opts) {
-  class(estimate) <- "synthdid_estimate"
+new_sdid <- function(estimate, estimator, weights, setup, opts, call = NULL) {
+  class(estimate) <- "sdid"
   attr(estimate, "estimator") <- estimator
   attr(estimate, "weights") <- weights
   attr(estimate, "setup") <- setup
   attr(estimate, "opts") <- opts
+  attr(estimate, "call") <- call
   estimate
 }
 

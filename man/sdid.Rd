@@ -2,43 +2,88 @@
 % Please edit documentation in R/sdid.R
 \name{sdid}
 \alias{sdid}
-\title{Synthetic difference-in-differences from a long panel}
+\alias{sdid.data.frame}
+\alias{sdid.sdid_panel}
+\alias{sdid.matrix}
+\alias{sdid.default}
+\title{Synthetic difference-in-differences}
 \usage{
-sdid(
+sdid(data, ...)
+
+\method{sdid}{data.frame}(
   data,
   outcome = 3,
   unit = 1,
   time = 2,
   treatment = 4,
   covariates = NULL,
+  method = c("sdid", "sc", "did"),
+  se = NULL,
   ...
 )
+
+\method{sdid}{sdid_panel}(data, method = c("sdid", "sc", "did"), se = NULL, ...)
+
+\method{sdid}{matrix}(data, N0, T0, X = NULL, method = c("sdid", "sc", "did"), se = NULL, ...)
+
+\method{sdid}{default}(data, ...)
 }
 \arguments{
-\item{data}{A data frame in long form (one row per unit-time).}
+\item{data}{A data frame, an \link{sdid_panel}, or an \verb{N x T} outcome matrix.}
 
-\item{outcome, unit, time, treatment}{Column references (bare names, strings, or
-integer positions). Default to columns 3, 1, 2, 4 respectively.}
+\item{...}{Advanced solver controls passed on (e.g. \code{zeta.omega}, \code{max.iter},
+\code{weights}); these override the \code{method} preset.}
 
-\item{covariates}{Optional time-varying covariates, as a vector of bare names
-(\code{c(price, income)}) or of strings (\code{c("price", "income")}); all of one
-kind, not a mix.}
+\item{outcome, unit, time, treatment}{Data-frame column references (bare name,
+string, or position). Default to columns 3, 1, 2, 4.}
 
-\item{...}{Passed to \code{\link[=synthdid_estimate]{synthdid_estimate()}} (e.g. \code{zeta.omega}, \code{max.iter},
-\code{weights}).}
+\item{covariates}{Optional time-varying covariates (data-frame method): a
+vector of bare names or of strings, all of one kind.}
+
+\item{method}{Estimator variant: \code{"sdid"} (default), \code{"sc"} (synthetic
+control), or \code{"did"} (difference-in-differences).}
+
+\item{se}{Optionally attach a standard error at fit time: \code{TRUE} to choose the
+method automatically, or a method name (\code{"bootstrap"}, \code{"jackknife"},
+\code{"placebo"}). Uses the current RNG; set \code{\link[=set.seed]{set.seed()}} for reproducibility.}
+
+\item{N0, T0}{Matrix method: number of control units and pre-treatment periods.}
+
+\item{X}{Matrix method: optional \verb{N x T x C} covariate array (or a single
+covariate as a matrix).}
 }
 \value{
-A \code{synthdid_estimate} object, exactly as \code{\link[=synthdid_estimate]{synthdid_estimate()}}.
+An object of class \code{sdid}: the estimate, with the fitted \code{weights},
+\code{setup}, \code{opts}, and \code{call} as attributes. Works with \code{\link[=coef]{coef()}}, \code{\link[=vcov]{vcov()}},
+\code{\link[=confint]{confint()}}, \code{\link[=predict]{predict()}}, \code{\link[=summary]{summary()}}, \code{\link[=plot]{plot()}}, and broom's \code{\link[=tidy]{tidy()}}.
 }
 \description{
-A dataframe-first front end to \code{\link[=synthdid_estimate]{synthdid_estimate()}}. Given a balanced long
-panel, reshape it (via \code{\link[=panel_matrices]{panel_matrices()}}) and estimate in one call. Columns
-are referred to lazily: bare names, strings, or positions all work.
+Fit the synthetic difference-in-differences estimator of Arkhangelsky et al.
+(2021), or its synthetic-control / difference-in-differences special cases.
+\code{sdid()} is a family verb (like \code{\link[stats:glm]{stats::glm()}}): the \code{method} argument selects
+the variant, and the method dispatches on what you pass as \code{data}:
+}
+\details{
+\itemize{
+\item a long, balanced \strong{data frame} (one row per unit-time), with columns
+referred to lazily by bare name, string, or position;
+\item an \link{sdid_panel} object from \code{\link[=panel_matrices]{panel_matrices()}};
+\item an \verb{N x T} outcome \strong{matrix} plus \code{N0}/\code{T0} (controls first and
+treated last; pre-periods first).
+}
 }
 \examples{
 sdid(california_prop99, outcome = PacksPerCapita, unit = State,
      time = Year, treatment = treated)
+# synthetic control / DiD variants:
+sdid(california_prop99, method = "sc")
+# pipe from a panel object:
+california_prop99 |> panel_matrices() |> sdid()
+}
+\references{
+Arkhangelsky, Athey, Hainmueller, Imbens, Wager (2021).
+"Synthetic Difference-in-Differences." American Economic Review.
 }
 \seealso{
-\code{\link[=synthdid_estimate]{synthdid_estimate()}} for the matrix interface, \code{\link[=panel_matrices]{panel_matrices()}}.
+\code{\link[=panel_matrices]{panel_matrices()}}, \code{\link[=vcov.sdid]{vcov.sdid()}}, \code{\link[=tidy.sdid]{tidy.sdid()}}
 }

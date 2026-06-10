@@ -17,17 +17,17 @@ generics::augment
 #' a `method` is given, or when the estimate already carries inference attached
 #' at fit time via `se =`.
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param conf.int Logical; add `conf.low`/`conf.high`.
 #' @param conf.level Confidence level for the interval.
-#' @param method,replications Passed to [vcov.synthdid_estimate()] when a
+#' @param method,replications Passed to [vcov.sdid()] when a
 #'   standard error is computed.
 #' @param ... Ignored.
 #' @return A tibble with `term`, `estimate`, and optionally `std.error`,
 #'   `conf.low`, `conf.high`.
-#' @method tidy synthdid_estimate
+#' @method tidy sdid
 #' @export
-tidy.synthdid_estimate <- function(x, conf.int = FALSE, conf.level = 0.95,
+tidy.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
                                    method = NULL, replications = 200, ...) {
   est <- as.numeric(x)
   inf <- attr(x, "inference")
@@ -56,12 +56,12 @@ tidy.synthdid_estimate <- function(x, conf.int = FALSE, conf.level = 0.95,
 #' pre/post counts, number of covariates, and the effective
 #' (weight-concentration adjusted) sample sizes.
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param ... Ignored.
 #' @return A one-row tibble.
-#' @method glance synthdid_estimate
+#' @method glance sdid
 #' @export
-glance.synthdid_estimate <- function(x, ...) {
+glance.sdid <- function(x, ...) {
   setup <- attr(x, "setup")
   w <- attr(x, "weights")
   tibble::tibble(
@@ -78,18 +78,18 @@ glance.synthdid_estimate <- function(x, ...) {
 
 #' Augment with treated and synthetic-control trajectories
 #'
-#' Composes [predict.synthdid_estimate()] and [residuals.synthdid_estimate()]
+#' Composes [predict.sdid()] and [residuals.sdid()]
 #' into a per-period tibble: the observed treated average, the synthetic-control
 #' counterfactual (`.fitted`), and their gap (`.resid`). This is the series the
 #' trajectory plot draws.
 #'
-#' @param x A `synthdid_estimate`.
+#' @param x A `sdid`.
 #' @param ... Ignored.
 #' @return A tibble with `time`, `treated`, `.fitted`, `.resid`, and `period`
 #'   (`"pre"`/`"post"`).
-#' @method augment synthdid_estimate
+#' @method augment sdid
 #' @export
-augment.synthdid_estimate <- function(x, ...) {
+augment.sdid <- function(x, ...) {
   p <- sdid_paths(x)
   tibble::tibble(
     time = p$time,

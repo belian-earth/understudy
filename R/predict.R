@@ -49,31 +49,31 @@ sdid_paths <- function(object) {
 #' the observed-minus-counterfactual gap, which is approximately zero over the
 #' pre-period and traces the dynamic treatment effect over the post-period.
 #'
-#' @param object A `synthdid_estimate`.
+#' @param object A `sdid`.
 #' @param ... Ignored.
 #' @return A numeric vector over time, named by period.
 #' @name synthdid_predict
 NULL
 
 #' @rdname synthdid_predict
-#' @method predict synthdid_estimate
+#' @method predict sdid
 #' @export
-predict.synthdid_estimate <- function(object, ...) {
+predict.sdid <- function(object, ...) {
   p <- sdid_paths(object)
-  stats::setNames(p$synthetic, p$time)
+  rlang::set_names(p$synthetic, p$time)
 }
 
 #' @rdname synthdid_predict
-#' @method fitted synthdid_estimate
+#' @method fitted sdid
 #' @export
-fitted.synthdid_estimate <- function(object, ...) {
+fitted.sdid <- function(object, ...) {
   predict(object)
 }
 
 #' @rdname synthdid_predict
-#' @method residuals synthdid_estimate
+#' @method residuals sdid
 #' @export
-residuals.synthdid_estimate <- function(object, ...) {
+residuals.sdid <- function(object, ...) {
   p <- sdid_paths(object)
-  stats::setNames(p$treated - p$synthetic, p$time)
+  rlang::set_names(p$treated - p$synthetic, p$time)
 }
