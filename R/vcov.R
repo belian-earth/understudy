@@ -20,6 +20,12 @@
 #' [sdid_threads()]). Resampling indices are drawn in R, so results are
 #' reproducible with [set.seed()] and match the reference implementation.
 #'
+#' If the fit carries a `cluster` (set via [sdid()] or [panel_matrices()]),
+#' `"bootstrap"` and `"jackknife"` resample whole clusters rather than units;
+#' the jackknife is then a delete-one-cluster jackknife over the cluster count.
+#' Clustered `"placebo"` is not yet implemented and falls back to the unit-level
+#' placebo with a warning.
+#'
 #' @param object A `sdid`.
 #' @param method Variance method; one of `"bootstrap"`, `"jackknife"`,
 #'   `"placebo"`, or `NULL` (the default) to choose automatically.
@@ -105,6 +111,20 @@ standard_error <- function(object, method, replications) {
 
 # --- per-method drivers -----------------------------------------------------
 
+# Resampling units for bootstrap/jackknife: a list of 1-based row-index vectors,
+# one per cluster, in a stable order. With no cluster set, each unit is its own
+# singleton cluster, which makes cluster resampling RNG-identical to unit-level
+# resampling (preserving reference parity).
+cluster_groups <- function(object) {
+  setup <- attr(object, "setup")
+  N <- nrow(setup$Y)
+  cl <- setup$cluster
+  if (is.null(cl)) {
+    return(as.list(seq_len(N)))
+  }
+  unname(split(seq_len(N), cl))
+}
+
 bootstrap_se <- function(object, replications) {
   setup <- attr(object, "setup")
   N <- nrow(setup$Y)
@@ -112,11 +132,13 @@ bootstrap_se <- function(object, replications) {
   if (N0 == N - 1) {
     return(NA_real_)
   }
+  groups <- cluster_groups(object)
+  G <- length(groups)
   index <- vector("list", replications)
   n0 <- integer(replications)
   count <- 0L
   while (count < replications) {
-    ind <- sample.int(N, N, replace = TRUE)
+    ind <- unlist(groups[sample.int(G, G, replace = TRUE)])
     if (!(all(ind <= N0) || all(ind > N0))) {
       count <- count + 1L
       ind <- sort(ind)
@@ -136,6 +158,13 @@ placebo_se <- function(object, replications) {
   if (N0 <= N1) {
     cli::cli_abort("Placebo SE requires more control units than treated units.")
   }
+  if (!is.null(setup$cluster) && length(unique(setup$cluster)) < N) {
+    cli::cli_warn(c(
+      "Clustered placebo standard errors are not yet implemented.",
+      "i" = "Reporting the unit-level placebo SE; for clustered inference use \\
+             {.code method = \"bootstrap\"} or {.code \"jackknife\"}."
+    ))
+  }
   index <- replicate(replications, sample.int(N0, N0), simplify = FALSE)
   n0 <- rep(N0 - N1, replications)
   est <- refit_batch(object, index, n0, fixed.weights = FALSE)
@@ -150,10 +179,15 @@ jackknife_se <- function(object) {
   if (N0 == N - 1 || sum(weights$omega != 0) == 1) {
     return(NA_real_)
   }
-  index <- lapply(seq_len(N), function(i) seq_len(N)[-i])
+  groups <- cluster_groups(object)
+  G <- length(groups)
+  if (G < 2) {
+    return(NA_real_)
+  }
+  index <- lapply(seq_len(G), function(g) sort(unlist(groups[-g])))
   n0 <- vapply(index, function(ind) sum(ind <= N0), integer(1))
   est <- refit_batch(object, index, n0, fixed.weights = TRUE)
-  sqrt(((N - 1) / N) * (N - 1) * stats::var(est))
+  sqrt(((G - 1) / G) * (G - 1) * stats::var(est))
 }
 
 # Refit a batch of resampled index sets through the Rust driver. `index` is a

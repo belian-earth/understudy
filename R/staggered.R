@@ -36,7 +36,8 @@ run_staggered <- function(panel, method, se, call, ...) {
   est <- new_sdid_staggered(
     att,
     estimator = method, blocks = blocks,
-    setup = list(Y = Y, X = X, N0 = length(never), adopt = adopt, cohorts = cohorts),
+    setup = list(Y = Y, X = X, N0 = length(never), adopt = adopt, cohorts = cohorts,
+                 cluster = panel$cluster),
     call = call
   )
   if (!isFALSE(se) && !is.null(se)) {
@@ -108,6 +109,15 @@ staggered_se <- function(object, method, replications) {
   T <- ncol(Y)
   N <- nrow(Y)
 
+  # Resampling groups: one per cluster, or per unit (singleton) by default.
+  # Singleton groups make cluster resampling RNG-identical to unit resampling.
+  groups <- if (is.null(setup$cluster)) {
+    as.list(seq_len(N))
+  } else {
+    unname(split(seq_len(N), setup$cluster))
+  }
+  G <- length(groups)
+
   cw <- lapply(blocks, function(b) {
     list(a = b$cohort, treated = which(adopt == b$cohort),
          omega = attr(b$fit, "weights")$omega, lambda = attr(b$fit, "weights")$lambda)
@@ -126,15 +136,22 @@ staggered_se <- function(object, method, replications) {
   }
 
   if (method == "jackknife") {
-    est <- vapply(seq_len(N), function(i) att_for(seq_len(N)[-i]), numeric(1))
+    est <- vapply(seq_len(G), function(g) att_for(unlist(groups[-g])), numeric(1))
     if (anyNA(est)) {
       return(staggered_na_warn("jackknife"))
     }
-    sqrt(((N - 1) / N) * (N - 1) * stats::var(est))
+    sqrt(((G - 1) / G) * (G - 1) * stats::var(est))
   } else if (method == "placebo") {
     # Assign the observed cohort structure (same per-cohort counts) to randomly
     # chosen never-treated units; the rest are placebo controls. Reuse fixed
     # weights; aggregate with the real N_tr * T_post weights.
+    if (!is.null(setup$cluster) && G < N) {
+      cli::cli_warn(c(
+        "Clustered placebo standard errors are not yet implemented.",
+        "i" = "Reporting the unit-level placebo SE; for clustered inference use \\
+               {.code method = \"bootstrap\"} or {.code \"jackknife\"}."
+      ))
+    }
     n_a <- vapply(cw, function(b) length(b$treated), integer(1))
     N1 <- sum(n_a)
     if (length(never) <= N1) {
@@ -165,7 +182,7 @@ staggered_se <- function(object, method, replications) {
     est <- numeric(replications)
     b <- 0L
     while (b < replications) {
-      a <- att_for(sample.int(N, N, replace = TRUE))
+      a <- att_for(unlist(groups[sample.int(G, G, replace = TRUE)]))
       if (!is.na(a)) {
         b <- b + 1L
         est[b] <- a

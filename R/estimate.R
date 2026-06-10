@@ -17,7 +17,7 @@ sdid_fit <- function(Y, N0, T0,
                      sparsify = sparsify_function,
                      max.iter.pre.sparsify = 100,
                      se = NULL, se.replications = 200,
-                     estimator = "sdid", call = NULL) {
+                     cluster = NULL, estimator = "sdid", call = NULL) {
   if (!is.matrix(Y)) {
     cli::cli_abort("{.arg Y} must be a matrix.")
   }
@@ -39,6 +39,9 @@ sdid_fit <- function(Y, N0, T0,
   }
   if (!(length(dim(X)) == 3 && all(dim(X)[1:2] == dim(Y)))) {
     cli::cli_abort("{.arg X} must share the first two dimensions of {.arg Y}.")
+  }
+  if (!is.null(cluster) && length(cluster) != nrow(Y)) {
+    cli::cli_abort("{.arg cluster} must have one entry per unit (length {nrow(Y)}).")
   }
 
   lambda.warm <- if (is.null(weights$lambda)) numeric(0) else as.double(weights$lambda)
@@ -82,7 +85,7 @@ sdid_fit <- function(Y, N0, T0,
     matrix(fit$estimate),
     estimator = estimator,
     weights = out.weights,
-    setup = list(Y = Y, X = X, N0 = N0, T0 = T0),
+    setup = list(Y = Y, X = X, N0 = N0, T0 = T0, cluster = cluster),
     opts = list(zeta.omega = zeta.omega, zeta.lambda = zeta.lambda,
                 omega.intercept = omega.intercept, lambda.intercept = lambda.intercept,
                 update.omega = update.omega, update.lambda = update.lambda,

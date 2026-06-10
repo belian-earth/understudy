@@ -11,6 +11,7 @@ panel_matrices(
   outcome = 3,
   treatment = 4,
   covariates = NULL,
+  cluster = NULL,
   treated_last = TRUE
 )
 }
@@ -23,6 +24,10 @@ strings, or integer positions. Default to the first four columns.}
 \item{covariates}{Optional time-varying covariate columns, given as a vector
 of bare names (\code{c(price, income)}) or a vector of strings
 (\code{c("price", "income")}) - all of one kind, not a mix.}
+
+\item{cluster}{Optional time-invariant column reference (bare name, string,
+or position) identifying the cluster each unit belongs to. Stored on the
+panel and used by \code{\link[=vcov.sdid]{vcov.sdid()}} for clustered standard errors.}
 
 \item{treated_last}{Logical; sort treated units to the last rows of \code{Y}. If
 \code{FALSE}, rows keep their unit ordering.}

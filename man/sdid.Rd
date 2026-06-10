@@ -17,6 +17,7 @@ sdid(data, ...)
   time = 2,
   treatment = 4,
   covariates = NULL,
+  cluster = NULL,
   method = c("sdid", "sc", "did"),
   se = NULL,
   ...
@@ -24,7 +25,16 @@ sdid(data, ...)
 
 \method{sdid}{sdid_panel}(data, method = c("sdid", "sc", "did"), se = NULL, ...)
 
-\method{sdid}{matrix}(data, N0, T0, X = NULL, method = c("sdid", "sc", "did"), se = NULL, ...)
+\method{sdid}{matrix}(
+  data,
+  N0,
+  T0,
+  X = NULL,
+  cluster = NULL,
+  method = c("sdid", "sc", "did"),
+  se = NULL,
+  ...
+)
 
 \method{sdid}{default}(data, ...)
 }
@@ -39,6 +49,11 @@ string, or position). Default to columns 3, 1, 2, 4.}
 
 \item{covariates}{Optional time-varying covariates (data-frame method): a
 vector of bare names or of strings, all of one kind.}
+
+\item{cluster}{Optional grouping for clustered standard errors: a time-
+invariant column reference (data-frame method) or a length-\code{N} vector
+(matrix method). Bootstrap and jackknife then resample whole clusters
+rather than individual units. Defaults to one cluster per unit.}
 
 \item{method}{Estimator variant: \code{"sdid"} (default), \code{"sc"} (synthetic
 control), or \code{"did"} (difference-in-differences).}

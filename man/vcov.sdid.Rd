@@ -40,6 +40,12 @@ an informative warning naming a method that would work; it never errors.
 Bootstrap and placebo replications are refit in parallel via Rust/rayon (see
 \code{\link[=sdid_threads]{sdid_threads()}}). Resampling indices are drawn in R, so results are
 reproducible with \code{\link[=set.seed]{set.seed()}} and match the reference implementation.
+
+If the fit carries a \code{cluster} (set via \code{\link[=sdid]{sdid()}} or \code{\link[=panel_matrices]{panel_matrices()}}),
+\code{"bootstrap"} and \code{"jackknife"} resample whole clusters rather than units;
+the jackknife is then a delete-one-cluster jackknife over the cluster count.
+Clustered \code{"placebo"} is not yet implemented and falls back to the unit-level
+placebo with a warning.
 }
 \references{
 Arkhangelsky, Athey, Hirshberg, Imbens, Wager (2021).

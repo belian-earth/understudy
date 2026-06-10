@@ -18,6 +18,10 @@
 #'   string, or position). Default to columns 3, 1, 2, 4.
 #' @param covariates Optional time-varying covariates (data-frame method): a
 #'   vector of bare names or of strings, all of one kind.
+#' @param cluster Optional grouping for clustered standard errors: a time-
+#'   invariant column reference (data-frame method) or a length-`N` vector
+#'   (matrix method). Bootstrap and jackknife then resample whole clusters
+#'   rather than individual units. Defaults to one cluster per unit.
 #' @param N0,T0 Matrix method: number of control units and pre-treatment periods.
 #' @param X Matrix method: optional `N x T x C` covariate array (or a single
 #'   covariate as a matrix).
@@ -51,15 +55,15 @@ sdid <- function(data, ...) {
 #' @rdname sdid
 #' @export
 sdid.data.frame <- function(data, outcome = 3, unit = 1, time = 2, treatment = 4,
-                            covariates = NULL, method = c("sdid", "sc", "did"),
-                            se = NULL, ...) {
+                            covariates = NULL, cluster = NULL,
+                            method = c("sdid", "sc", "did"), se = NULL, ...) {
   method <- rlang::arg_match(method)
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
   panel <- panel_matrices(
     data,
     unit = {{ unit }}, time = {{ time }}, outcome = {{ outcome }},
-    treatment = {{ treatment }}, covariates = {{ covariates }}
+    treatment = {{ treatment }}, covariates = {{ covariates }}, cluster = {{ cluster }}
   )
   fit_panel(panel, method, se, cl, ...)
 }
@@ -75,15 +79,15 @@ sdid.sdid_panel <- function(data, method = c("sdid", "sc", "did"), se = NULL, ..
 
 #' @rdname sdid
 #' @export
-sdid.matrix <- function(data, N0, T0, X = NULL, method = c("sdid", "sc", "did"),
-                        se = NULL, ...) {
+sdid.matrix <- function(data, N0, T0, X = NULL, cluster = NULL,
+                        method = c("sdid", "sc", "did"), se = NULL, ...) {
   method <- rlang::arg_match(method)
   if (is.null(X)) {
     X <- array(dim = c(dim(data), 0))
   }
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
-  run_sdid(data, N0, T0, X, method, se, cl, ...)
+  run_sdid(data, N0, T0, X, method, se, cl, cluster = cluster, ...)
 }
 
 #' @rdname sdid
@@ -100,17 +104,19 @@ fit_panel <- function(panel, method, se, call, ...) {
   if (isTRUE(panel$staggered)) {
     run_staggered(panel, method, se, call, ...)
   } else {
-    run_sdid(panel$Y, panel$N0, panel$T0, panel$X, method, se, call, ...)
+    run_sdid(panel$Y, panel$N0, panel$T0, panel$X, method, se, call,
+             cluster = panel$cluster, ...)
   }
 }
 
 # Apply the method preset (overridden by user `...`) and run the engine.
 # The captured `call` is attached afterwards, not spliced into the call, so the
 # language object is never evaluated (which would re-enter sdid()).
-run_sdid <- function(Y, N0, T0, X, method, se, call, ...) {
+run_sdid <- function(Y, N0, T0, X, method, se, call, cluster = NULL, ...) {
   args <- utils::modifyList(method_preset(method, N0, T0), list(...))
   est <- rlang::exec(
-    sdid_fit, Y = Y, N0 = N0, T0 = T0, X = X, se = se, estimator = method, !!!args
+    sdid_fit, Y = Y, N0 = N0, T0 = T0, X = X, cluster = cluster,
+    se = se, estimator = method, !!!args
   )
   attr(est, "call") <- call
   est

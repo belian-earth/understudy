@@ -16,6 +16,9 @@
 #' @param covariates Optional time-varying covariate columns, given as a vector
 #'   of bare names (`c(price, income)`) or a vector of strings
 #'   (`c("price", "income")`) - all of one kind, not a mix.
+#' @param cluster Optional time-invariant column reference (bare name, string,
+#'   or position) identifying the cluster each unit belongs to. Stored on the
+#'   panel and used by [vcov.sdid()] for clustered standard errors.
 #' @param treated_last Logical; sort treated units to the last rows of `Y`. If
 #'   `FALSE`, rows keep their unit ordering.
 #' @return An [sdid_panel] object (a list with class `sdid_panel`) holding `Y`
@@ -29,7 +32,7 @@
 #' # Lazy column references also work:
 #' panel_matrices(california_prop99, unit = State, time = Year)
 panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4,
-                           covariates = NULL, treated_last = TRUE) {
+                           covariates = NULL, cluster = NULL, treated_last = TRUE) {
   if (!is.data.frame(panel)) {
     cli::cli_abort("{.arg panel} must be a data frame.")
   }
@@ -38,8 +41,14 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
   outcome <- resolve_column(rlang::enquo(outcome), panel, "outcome")
   treatment <- resolve_column(rlang::enquo(treatment), panel, "treatment")
   covariates <- resolve_columns(rlang::enquo(covariates), panel, "covariates")
+  cluster_q <- rlang::enquo(cluster)
+  cluster_name <- if (is.null(rlang::quo_get_expr(cluster_q))) {
+    NULL
+  } else {
+    resolve_column(cluster_q, panel, "cluster")
+  }
 
-  keep <- c(unit, time, outcome, treatment, covariates)
+  keep <- c(unit, time, outcome, treatment, covariates, cluster_name)
   panel <- panel[keep]
   if (anyNA(panel)) {
     cli::cli_abort("Missing values in {.arg panel}.")
@@ -119,6 +128,15 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
     X[, , k] <- matrix(panel[[covariates[k]]], num.units, num.years, byrow = TRUE)
   }
 
+  clust <- NULL
+  if (!is.null(cluster_name)) {
+    cm <- matrix(panel[[cluster_name]], num.units, num.years, byrow = TRUE)
+    if (!all(apply(cm, 1, function(r) length(unique(r)) == 1))) {
+      cli::cli_abort("{.arg cluster} must be constant within each unit (time-invariant).")
+    }
+    clust <- cm[, 1][unit.order]
+  }
+
   if (staggered) {
     yrs <- colnames(Y)[cohorts]
     cli::cli_alert_info(
@@ -132,7 +150,7 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
       Y = Y[unit.order, ], N0 = N0,
       T0 = if (staggered) NA_integer_ else cohorts[1] - 1L,
       W = W[unit.order, ], X = X[unit.order, , , drop = FALSE],
-      adopt = adopt, cohorts = cohorts, staggered = staggered
+      adopt = adopt, cohorts = cohorts, staggered = staggered, cluster = clust
     ),
     class = "sdid_panel"
   )
