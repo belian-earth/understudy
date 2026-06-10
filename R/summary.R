@@ -51,6 +51,7 @@ synthdid_controls <- function(estimates, sort.by = 1, mass = 0.9,
 #' @method summary sdid
 #' @export
 summary.sdid <- function(object, weight.digits = 3, fast = FALSE, ...) {
+  abort_if_staggered(object, "summary")
   setup <- attr(object, "setup")
   weights <- attr(object, "weights")
   Y <- setup$Y

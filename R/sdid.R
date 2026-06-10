@@ -61,7 +61,7 @@ sdid.data.frame <- function(data, outcome = 3, unit = 1, time = 2, treatment = 4
     unit = {{ unit }}, time = {{ time }}, outcome = {{ outcome }},
     treatment = {{ treatment }}, covariates = {{ covariates }}
   )
-  run_sdid(panel$Y, panel$N0, panel$T0, panel$X, method, se, cl, ...)
+  fit_panel(panel, method, se, cl, ...)
 }
 
 #' @rdname sdid
@@ -70,7 +70,7 @@ sdid.sdid_panel <- function(data, method = c("sdid", "sc", "did"), se = NULL, ..
   method <- rlang::arg_match(method)
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
-  run_sdid(data$Y, data$N0, data$T0, data$X, method, se, cl, ...)
+  fit_panel(data, method, se, cl, ...)
 }
 
 #' @rdname sdid
@@ -93,6 +93,15 @@ sdid.default <- function(data, ...) {
     "Don't know how to fit {.fn sdid} on {.cls {class(data)[1]}}.",
     "i" = "Supply a data frame, an {.cls sdid_panel}, or an N x T matrix with {.arg N0}/{.arg T0}."
   ))
+}
+
+# Route a panel to the block or staggered estimator.
+fit_panel <- function(panel, method, se, call, ...) {
+  if (isTRUE(panel$staggered)) {
+    run_staggered(panel, method, se, call, ...)
+  } else {
+    run_sdid(panel$Y, panel$N0, panel$T0, panel$X, method, se, call, ...)
+  }
 }
 
 # Apply the method preset (overridden by user `...`) and run the engine.

@@ -73,15 +73,44 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
   W <- matrix(panel[[treatment]], num.units, num.years, byrow = TRUE,
               dimnames = list(unique(panel[[unit]]), unique(panel[[time]])))
 
-  w <- apply(W, 1, any)
-  T0 <- unname(which(apply(W, 2, any))[1] - 1)
-  N0 <- sum(!w)
-
-  if (!(all(W[!w, ] == 0) && all(W[, 1:T0] == 0) && all(W[w, (T0 + 1):ncol(Y)] == 1))) {
-    cli::cli_abort("Treatment adoption is not simultaneous; this layout is unsupported.")
+  # Per-unit adoption time: first column treated, NA if never treated.
+  adopt <- apply(W, 1, function(row) {
+    j <- which(row == 1)[1]
+    if (length(j) == 0 || is.na(j)) NA_integer_ else as.integer(j)
+  })
+  # Treatment must be an absorbing state: 0s before adoption, 1s from adoption on.
+  absorbing <- vapply(seq_len(nrow(W)), function(i) {
+    a <- adopt[i]
+    if (is.na(a)) {
+      all(W[i, ] == 0)
+    } else {
+      all(W[i, a:ncol(W)] == 1) && (a == 1 || all(W[i, seq_len(a - 1)] == 0))
+    }
+  }, logical(1))
+  if (!all(absorbing)) {
+    cli::cli_abort(c(
+      "Treatment must be an absorbing state (once treated, always treated).",
+      "i" = "At least one unit's {.arg treatment} indicator is non-monotonic (switches off, or toggles)."
+    ))
   }
 
-  unit.order <- if (treated_last) order(W[, T0 + 1], rownames(Y)) else seq_len(nrow(Y))
+  treated.adopt <- adopt[!is.na(adopt)]
+  if (length(treated.adopt) == 0) {
+    cli::cli_abort("No treated units: {.arg treatment} is never 1.")
+  }
+  cohorts <- sort(unique(treated.adopt))
+  if (cohorts[1] < 2) {
+    cli::cli_abort("A treated unit adopts in the first period, leaving no pre-treatment period.")
+  }
+  N0 <- sum(is.na(adopt))
+  if (N0 < 1) {
+    cli::cli_abort("No never-treated control units to act as donors.")
+  }
+  staggered <- length(cohorts) > 1
+
+  # Controls (never-treated) first, then treated by adoption time then label.
+  unit.order <- if (treated_last) order(!is.na(adopt), adopt, rownames(Y)) else seq_len(nrow(Y))
+  adopt <- adopt[unit.order]
 
   X <- array(0, dim = c(num.units, num.years, length(covariates)),
              dimnames = list(unique(panel[[unit]]), unique(panel[[time]]),
@@ -90,9 +119,21 @@ panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4
     X[, , k] <- matrix(panel[[covariates[k]]], num.units, num.years, byrow = TRUE)
   }
 
+  if (staggered) {
+    yrs <- colnames(Y)[cohorts]
+    cli::cli_alert_info(
+      "Staggered adoption detected: {length(treated.adopt)} treated unit{?s} across \\
+       {length(cohorts)} adoption time{?s} ({yrs[1]}–{yrs[length(yrs)]})."
+    )
+  }
+
   structure(
-    list(Y = Y[unit.order, ], N0 = N0, T0 = T0, W = W[unit.order, ],
-         X = X[unit.order, , , drop = FALSE]),
+    list(
+      Y = Y[unit.order, ], N0 = N0,
+      T0 = if (staggered) NA_integer_ else cohorts[1] - 1L,
+      W = W[unit.order, ], X = X[unit.order, , , drop = FALSE],
+      adopt = adopt, cohorts = cohorts, staggered = staggered
+    ),
     class = "sdid_panel"
   )
 }

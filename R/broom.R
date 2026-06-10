@@ -63,6 +63,18 @@ tidy.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
 #' @export
 glance.sdid <- function(x, ...) {
   setup <- attr(x, "setup")
+  if (isTRUE(attr(x, "staggered"))) {
+    tab <- staggered_table(x)
+    return(tibble::tibble(
+      estimator = attr(x, "estimator"),
+      staggered = TRUE,
+      n.cohorts = nrow(tab),
+      n.treated = sum(tab$n_treated),
+      n.control = setup$N0,
+      n.periods = ncol(setup$Y),
+      n.covariates = dim(setup$X)[3]
+    ))
+  }
   w <- attr(x, "weights")
   tibble::tibble(
     estimator = attr(x, "estimator"),

@@ -31,6 +31,7 @@
 #' @method vcov sdid
 #' @export
 vcov.sdid <- function(object, method = NULL, replications = 200, ...) {
+  abort_if_staggered(object, "vcov")
   se <- standard_error(object, method, replications)
   matrix(se^2, dimnames = list("att", "att"))
 }

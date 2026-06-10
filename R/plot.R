@@ -21,6 +21,7 @@
 #' @method plot sdid
 #' @export
 plot.sdid <- function(x, type = c("trajectory", "weights"), top = 20, ...) {
+  abort_if_staggered(x, "plot")
   type <- rlang::arg_match(type)
   switch(type,
     trajectory = plot_trajectory(x, ...),

@@ -32,6 +32,9 @@ format.sdid <- function(x, digits = 4, ...) {
 #' @method print sdid
 #' @export
 print.sdid <- function(x, digits = 4, top = 3, ...) {
+  if (isTRUE(attr(x, "staggered"))) {
+    return(print_staggered(x, digits))
+  }
   setup <- attr(x, "setup")
   weights <- attr(x, "weights")
   Y <- setup$Y
@@ -78,6 +81,42 @@ print.sdid <- function(x, digits = 4, top = 3, ...) {
     if (is.null(inf)) {
       cli::cli_text("{.emph Standard errors via {.fn summary} or {.fn vcov}}")
     }
+  })
+  cat(lines, sep = "\n")
+  cat("\n")
+  invisible(x)
+}
+
+# Rich print for a staggered-adoption fit: the overall ATT plus a per-cohort
+# breakdown (adoption time, treated count, aggregation weight, cohort effect).
+print_staggered <- function(x, digits = 4) {
+  setup <- attr(x, "setup")
+  tab <- staggered_table(x)
+  n_tr <- sum(tab$n_treated)
+  label <- switch(attr(x, "estimator"),
+    sdid = "Synthetic diff-in-diff",
+    sc = "Synthetic control",
+    did = "Difference-in-differences",
+    "synthdid estimate"
+  )
+  cl <- attr(x, "call")
+  lines <- cli::cli_fmt({
+    cli::cli_rule(left = "{.strong {label}} {.emph (staggered)}")
+    if (!is.null(cl)) {
+      cli::cli_text("{.emph Call} {.code {deparse1(cl)}}")
+    }
+    cli::cli_dl(c(
+      "Estimate (ATT)" = "{.strong {format(as.numeric(x), digits = digits)}}",
+      "Cohorts" = "{nrow(tab)} adoption time{?s}, {n_tr} treated unit{?s}, {setup$N0} control{?s}"
+    ))
+    cli::cli_text("")
+    for (i in seq_len(nrow(tab))) {
+      cli::cli_text(
+        "  {tab$adoption[i]}: att {sprintf('%.4g', tab$estimate[i])} \\
+         {.emph (n={tab$n_treated[i]}, weight={sprintf('%.2f', tab$weight[i])})}"
+      )
+    }
+    cli::cli_text("{.emph Standard errors are not yet available for staggered fits.}")
   })
   cat(lines, sep = "\n")
   cat("\n")

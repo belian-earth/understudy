@@ -4,6 +4,7 @@
 # treated average: aligned in the pre-period, with the post-period gap being the
 # dynamic treatment effect.
 sdid_paths <- function(object) {
+  abort_if_staggered(object, "predict")
   setup <- attr(object, "setup")
   w <- attr(object, "weights")
   Y <- setup$Y

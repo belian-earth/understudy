@@ -17,6 +17,7 @@ coef.sdid <- function(object, ...) {
 #' @method weights sdid
 #' @export
 weights.sdid <- function(object, ...) {
+  abort_if_staggered(object, "weights")
   attr(object, "weights")
 }
 
@@ -37,12 +38,21 @@ NULL
 
 #' @rdname synthdid_weights
 #' @export
-omega <- function(x) attr(x, "weights")$omega
+omega <- function(x) {
+  abort_if_staggered(x, "omega")
+  attr(x, "weights")$omega
+}
 
 #' @rdname synthdid_weights
 #' @export
-lambda <- function(x) attr(x, "weights")$lambda
+lambda <- function(x) {
+  abort_if_staggered(x, "lambda")
+  attr(x, "weights")$lambda
+}
 
 #' @rdname synthdid_weights
 #' @export
-betas <- function(x) attr(x, "weights")$beta
+betas <- function(x) {
+  abort_if_staggered(x, "betas")
+  attr(x, "weights")$beta
+}
