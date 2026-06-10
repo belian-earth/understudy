@@ -38,6 +38,7 @@ round(
   2
 )
 
+sdid_threads(12)
 # --- Extract ------------------------------------------------------------------
 coef(est) # c(att = -15.60)
 head(omega(est)) # unit weights  (lambda(), betas() likewise)

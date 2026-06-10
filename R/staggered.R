@@ -5,12 +5,6 @@
 # (N_treated * N_post). The single-block engine (sdid_fit, via run_sdid) is
 # reused unchanged per cohort.
 run_staggered <- function(panel, method, se, call, ...) {
-  if (!is.null(se) && !isFALSE(se)) {
-    cli::cli_warn(c(
-      "Standard errors are not yet available for staggered adoption.",
-      "i" = "Returning the point estimate; {.fn vcov} support is planned."
-    ))
-  }
   Y <- panel$Y
   X <- panel$X
   adopt <- panel$adopt
@@ -39,12 +33,18 @@ run_staggered <- function(panel, method, se, call, ...) {
   att <- sum(w * taus)
   for (i in seq_along(blocks)) blocks[[i]]$weight <- w[i]
 
-  new_sdid_staggered(
+  est <- new_sdid_staggered(
     att,
     estimator = method, blocks = blocks,
     setup = list(Y = Y, X = X, N0 = length(never), adopt = adopt, cohorts = cohorts),
     call = call
   )
+  if (!isFALSE(se) && !is.null(se)) {
+    m <- if (isTRUE(se)) "bootstrap" else se
+    attr(est, "inference") <- list(method = m, replications = 200,
+                                   se = staggered_se(est, m, 200))
+  }
+  est
 }
 
 new_sdid_staggered <- function(att, estimator, blocks, setup, call = NULL) {
@@ -69,6 +69,90 @@ staggered_table <- function(x) {
     weight = vapply(blocks, function(b) b$weight, numeric(1)),
     estimate = vapply(blocks, function(b) b$estimate, numeric(1))
   )
+}
+
+# Fixed-weight cohort effect under a resampled unit-index set `idx` (1-based
+# rows of Y, possibly with duplicates). Reuses the cohort's point-estimate omega
+# (renormalised over the surviving controls) and lambda; no re-solve. Returns
+# the cohort tau and its aggregation weight (resampled treated count x post),
+# or NULL if the cohort has no controls or no treated in this resample.
+cohort_tau <- function(Y, never, treated_a, omega_a, lambda_a, a, T, idx) {
+  ctrl <- idx[idx %in% never]
+  trt <- idx[idx %in% treated_a]
+  if (length(ctrl) == 0 || length(trt) == 0) {
+    return(NULL)
+  }
+  om <- omega_a[match(ctrl, never)]
+  om <- om / sum(om)
+  t1 <- T - (a - 1L)
+  colv <- c(-lambda_a, rep(1 / t1, t1))
+  rowv <- c(-om, rep(1 / length(trt), length(trt)))
+  yb <- rbind(Y[ctrl, , drop = FALSE], Y[trt, , drop = FALSE])
+  list(tau = as.numeric(rowv %*% yb %*% colv), w = length(trt) * t1)
+}
+
+# Standard error of the aggregated staggered ATT. Resampling indices are drawn
+# in R (reproducible with set.seed); each replication reuses the fixed per-cohort
+# weights and re-aggregates. Follows the Stata sdid staggered approach.
+staggered_se <- function(object, method, replications) {
+  method <- if (is.null(method)) {
+    "bootstrap"
+  } else {
+    rlang::arg_match(method, c("bootstrap", "jackknife", "placebo"))
+  }
+  setup <- attr(object, "setup")
+  blocks <- attr(object, "blocks")
+  Y <- setup$Y
+  adopt <- setup$adopt
+  never <- which(is.na(adopt))
+  T <- ncol(Y)
+  N <- nrow(Y)
+
+  cw <- lapply(blocks, function(b) {
+    list(a = b$cohort, treated = which(adopt == b$cohort),
+         omega = attr(b$fit, "weights")$omega, lambda = attr(b$fit, "weights")$lambda)
+  })
+  att_for <- function(idx) {
+    taus <- numeric(0)
+    ws <- numeric(0)
+    for (b in cw) {
+      r <- cohort_tau(Y, never, b$treated, b$omega, b$lambda, b$a, T, idx)
+      if (!is.null(r)) {
+        taus <- c(taus, r$tau)
+        ws <- c(ws, r$w)
+      }
+    }
+    if (length(taus) == 0) NA_real_ else sum(ws * taus) / sum(ws)
+  }
+
+  if (method == "placebo") {
+    cli::cli_abort(c(
+      "Placebo SE is not yet implemented for staggered adoption.",
+      "i" = "Use {.code method = \"bootstrap\"} or {.code \"jackknife\"}."
+    ))
+  } else if (method == "jackknife") {
+    est <- vapply(seq_len(N), function(i) att_for(seq_len(N)[-i]), numeric(1))
+    if (anyNA(est)) {
+      return(staggered_na_warn("jackknife"))
+    }
+    sqrt(((N - 1) / N) * (N - 1) * stats::var(est))
+  } else {
+    est <- numeric(replications)
+    b <- 0L
+    while (b < replications) {
+      a <- att_for(sample.int(N, N, replace = TRUE))
+      if (!is.na(a)) {
+        b <- b + 1L
+        est[b] <- a
+      }
+    }
+    sqrt((replications - 1) / replications) * stats::sd(est)
+  }
+}
+
+staggered_na_warn <- function(method) {
+  cli::cli_warn("The {.val {method}} standard error is undefined for this design; returning NA.")
+  NA_real_
 }
 
 # Guard: many single-block methods are not yet defined for staggered fits.

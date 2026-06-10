@@ -105,10 +105,15 @@ print_staggered <- function(x, digits = 4) {
     if (!is.null(cl)) {
       cli::cli_text("{.emph Call} {.code {deparse1(cl)}}")
     }
-    cli::cli_dl(c(
+    items <- c(
       "Estimate (ATT)" = "{.strong {format(as.numeric(x), digits = digits)}}",
       "Cohorts" = "{nrow(tab)} adoption time{?s}, {n_tr} treated unit{?s}, {setup$N0} control{?s}"
-    ))
+    )
+    inf <- attr(x, "inference")
+    if (!is.null(inf) && is.finite(inf$se)) {
+      items["Std. error"] <- "{round(inf$se, 3)} ({inf$method}, {inf$replications} reps)"
+    }
+    cli::cli_dl(items)
     cli::cli_text("")
     for (i in seq_len(nrow(tab))) {
       cli::cli_text(
@@ -116,7 +121,9 @@ print_staggered <- function(x, digits = 4) {
          {.emph (n={tab$n_treated[i]}, weight={sprintf('%.2f', tab$weight[i])})}"
       )
     }
-    cli::cli_text("{.emph Standard errors are not yet available for staggered fits.}")
+    if (is.null(inf)) {
+      cli::cli_text("{.emph Standard errors via {.fn vcov} (bootstrap/jackknife).}")
+    }
   })
   cat(lines, sep = "\n")
   cat("\n")
