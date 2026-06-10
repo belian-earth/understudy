@@ -1,0 +1,38 @@
+Package: sdidrs
+Title: Synthetic Difference-in-Differences with a Rust Backend
+Version: 0.0.0.9000
+Authors@R: c(
+    person("Hugh", "Graham", role = c("aut", "cre"),
+           email = "hugh@belian.earth"),
+    person("belian.earth", role = "cph")
+    )
+Description: A reimplementation of the synthetic difference-in-differences
+    estimator of Arkhangelsky, Athey, Hainmueller, Imbens and Wager (2021)
+    <doi:10.1257/aer.20190159>, with the Frank-Wolfe weight solver written
+    in 'Rust' via 'extendr' and 'faer'. Aims for numerical parity with the
+    reference 'synthdid' R package while providing tidyverse-friendly inputs
+    and outputs.
+License: Apache License (>= 2)
+URL: https://github.com/belian-earth/sdidrs
+BugReports: https://github.com/belian-earth/sdidrs/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 8.0.0
+Config/rextendr/version: 0.5.0
+SystemRequirements: Cargo (Rust's package manager), rustc
+Depends:
+    R (>= 4.2)
+Imports:
+    cli,
+    generics,
+    rlang (>= 1.1.0),
+    tibble,
+    tinyplot,
+    vctrs (>= 0.6.0)
+Suggests:
+    broom,
+    synthdid,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+LazyData: true

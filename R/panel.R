@@ -1,0 +1,143 @@
+#' Convert a long panel to synthdid matrices
+#'
+#' Reshapes a balanced long panel into the wide matrix layout the estimators
+#' require: a units-by-time outcome matrix `Y` with control units first and
+#' treated units last, the number of control units `N0`, and the number of
+#' pre-treatment periods `T0`.
+#'
+#' Unlike the reference implementation, columns may be referred to lazily: pass
+#' bare column names (e.g. `state`), strings, or positions interchangeably. The
+#' panel must be balanced (every unit observed at every time) with simultaneous
+#' treatment adoption.
+#'
+#' @param panel A data frame in long form.
+#' @param unit,time,outcome,treatment Column references, given as bare names,
+#'   strings, or integer positions. Default to the first four columns.
+#' @param covariates Optional time-varying covariate columns, given as a vector
+#'   of bare names (`c(price, income)`) or a vector of strings
+#'   (`c("price", "income")`) - all of one kind, not a mix.
+#' @param treated_last Logical; sort treated units to the last rows of `Y`. If
+#'   `FALSE`, rows keep their unit ordering.
+#' @return A list with `Y` (outcome matrix), `N0`, `T0`, `W` (the treatment
+#'   indicator matrix in the same layout as `Y`), and `X` (an `N x T x C`
+#'   covariate array, with `C = 0` when no covariates are given).
+#' @export
+#' @examples
+#' panel_matrices(california_prop99)
+#' # Lazy column references also work:
+#' panel_matrices(california_prop99, unit = State, time = Year)
+panel_matrices <- function(panel, unit = 1, time = 2, outcome = 3, treatment = 4,
+                           covariates = NULL, treated_last = TRUE) {
+  if (!is.data.frame(panel)) {
+    cli::cli_abort("{.arg panel} must be a data frame.")
+  }
+  unit <- resolve_column(rlang::enquo(unit), panel, "unit")
+  time <- resolve_column(rlang::enquo(time), panel, "time")
+  outcome <- resolve_column(rlang::enquo(outcome), panel, "outcome")
+  treatment <- resolve_column(rlang::enquo(treatment), panel, "treatment")
+  covariates <- resolve_columns(rlang::enquo(covariates), panel, "covariates")
+
+  keep <- c(unit, time, outcome, treatment, covariates)
+  panel <- panel[keep]
+  if (anyNA(panel)) {
+    cli::cli_abort("Missing values in {.arg panel}.")
+  }
+  if (length(unique(panel[[treatment]])) == 1) {
+    cli::cli_abort("There is no variation in treatment status.")
+  }
+  if (!all(panel[[treatment]] %in% c(0, 1))) {
+    cli::cli_abort("The treatment status must be coded 0 or 1.")
+  }
+
+  # Factor/date keys become character so they can label matrix dimensions.
+  panel <- data.frame(
+    lapply(panel, function(col) {
+      if (is.factor(col) || inherits(col, "Date")) as.character(col) else col
+    }),
+    stringsAsFactors = FALSE
+  )
+  names(panel) <- keep
+
+  val <- as.vector(table(panel[[unit]], panel[[time]]))
+  if (!all(val == 1)) {
+    cli::cli_abort("{.arg panel} must be a balanced panel: one observation per unit and time.")
+  }
+
+  panel <- panel[order(panel[[unit]], panel[[time]]), ]
+  num.years <- length(unique(panel[[time]]))
+  num.units <- length(unique(panel[[unit]]))
+  Y <- matrix(panel[[outcome]], num.units, num.years, byrow = TRUE,
+              dimnames = list(unique(panel[[unit]]), unique(panel[[time]])))
+  W <- matrix(panel[[treatment]], num.units, num.years, byrow = TRUE,
+              dimnames = list(unique(panel[[unit]]), unique(panel[[time]])))
+
+  w <- apply(W, 1, any)
+  T0 <- unname(which(apply(W, 2, any))[1] - 1)
+  N0 <- sum(!w)
+
+  if (!(all(W[!w, ] == 0) && all(W[, 1:T0] == 0) && all(W[w, (T0 + 1):ncol(Y)] == 1))) {
+    cli::cli_abort("Treatment adoption is not simultaneous; this layout is unsupported.")
+  }
+
+  unit.order <- if (treated_last) order(W[, T0 + 1], rownames(Y)) else seq_len(nrow(Y))
+
+  X <- array(0, dim = c(num.units, num.years, length(covariates)),
+             dimnames = list(unique(panel[[unit]]), unique(panel[[time]]),
+                             if (length(covariates)) covariates else NULL))
+  for (k in seq_along(covariates)) {
+    X[, , k] <- matrix(panel[[covariates[k]]], num.units, num.years, byrow = TRUE)
+  }
+
+  list(Y = Y[unit.order, ], N0 = N0, T0 = T0, W = W[unit.order, ],
+       X = X[unit.order, , , drop = FALSE])
+}
+
+# Resolve a lazily-captured column reference (bare name, string, or position)
+# to a column name string, validating it exists in `panel`.
+resolve_column <- function(quo, panel, arg) {
+  expr <- rlang::quo_get_expr(quo)
+  name <- if (is.numeric(expr)) {
+    if (expr < 1 || expr > ncol(panel)) {
+      cli::cli_abort("Column position {expr} for {.arg {arg}} is out of range.")
+    }
+    colnames(panel)[expr]
+  } else if (is.character(expr)) {
+    expr
+  } else {
+    rlang::as_name(quo)
+  }
+  if (!name %in% colnames(panel)) {
+    cli::cli_abort("Column {.val {name}} for {.arg {arg}} not found in {.arg panel}.")
+  }
+  name
+}
+
+# Resolve a vector of column references for covariates: either all bare names
+# (`c(price, income)`) or all strings (`c("price", "income")`), not a mix.
+# Returns a (possibly empty) character vector of validated column names.
+resolve_columns <- function(quo, panel, arg = "covariates") {
+  expr <- rlang::quo_get_expr(quo)
+  if (is.null(expr)) {
+    return(character(0))
+  }
+  args <- if (rlang::is_call(expr, "c")) rlang::call_args(expr) else list(expr)
+  if (length(args) == 0) {
+    return(character(0))
+  }
+
+  is_sym <- vapply(args, rlang::is_symbol, logical(1))
+  is_str <- vapply(args, function(a) is.character(a) && length(a) == 1L, logical(1))
+  if (!(all(is_sym) || all(is_str))) {
+    cli::cli_abort(c(
+      "{.arg {arg}} must be all bare names or all strings, not a mix.",
+      "i" = 'e.g. {.code c(price, income)} or {.code c("price", "income")}.'
+    ))
+  }
+
+  names <- if (all(is_sym)) vapply(args, rlang::as_string, character(1)) else unlist(args)
+  missing <- setdiff(names, colnames(panel))
+  if (length(missing)) {
+    cli::cli_abort("Column{?s} {.val {missing}} for {.arg {arg}} not found in {.arg panel}.")
+  }
+  names
+}
