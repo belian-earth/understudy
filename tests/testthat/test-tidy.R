@@ -146,6 +146,27 @@ test_that("predict / fitted / residuals describe the counterfactual", {
   expect_lt(mean(abs(r[seq_len(m$T0)])), mean(abs(r[(m$T0 + 1):ncol(m$Y)])))
 })
 
+test_that("predict(interval = 'confidence') returns an lm-style band", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  pm <- suppressWarnings(predict(e, interval = "confidence"))
+  expect_true(is.matrix(pm))
+  expect_equal(colnames(pm), c("fit", "lwr", "upr"))
+  expect_equal(nrow(pm), ncol(m$Y))
+  expect_equal(unname(pm[, "fit"]), unname(predict(e)))
+  expect_true(all(pm[, "lwr"] <= pm[, "fit"] + 1e-8 & pm[, "fit"] - 1e-8 <= pm[, "upr"]))
+
+  # predict() and augment() share the engine, so the bands agree.
+  a <- suppressWarnings(augment(e, conf.int = TRUE, target = "counterfactual"))
+  expect_equal(unname(pm[, "lwr"]), a$.conf.low)
+  expect_equal(unname(pm[, "upr"]), a$.conf.high)
+
+  # fitted() forwards the interval argument.
+  expect_true(is.matrix(suppressWarnings(fitted(e, interval = "confidence"))))
+})
+
 test_that("se attached at fit is reported by tidy and print", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi

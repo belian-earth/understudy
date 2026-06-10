@@ -7,7 +7,15 @@
 \alias{residuals.sdid}
 \title{Synthetic-control counterfactual for a synthdid estimate}
 \usage{
-\method{predict}{sdid}(object, ...)
+\method{predict}{sdid}(
+  object,
+  interval = c("none", "confidence"),
+  level = 0.95,
+  method = c("conformal", "bootstrap", "jackknife", "placebo"),
+  score = c("absolute", "signed"),
+  replications = 200,
+  ...
+)
 
 \method{fitted}{sdid}(object, ...)
 
@@ -16,10 +24,25 @@
 \arguments{
 \item{object}{A \code{sdid}.}
 
+\item{interval}{\code{"none"} (default) for the counterfactual vector, or
+\code{"confidence"} for a \code{fit}/\code{lwr}/\code{upr} matrix.}
+
+\item{level}{Confidence level for the interval.}
+
+\item{method}{Interval method: \code{"conformal"} (default), \code{"bootstrap"},
+\code{"jackknife"}, or \code{"placebo"}.}
+
+\item{score}{Conformal conformity score, \code{"absolute"} or \code{"signed"} (ignored
+by the resampling methods).}
+
+\item{replications}{Resampling replications (resampling methods only).}
+
 \item{...}{Ignored.}
 }
 \value{
-A numeric vector over time, named by period.
+A numeric vector over time (named by period) when
+\code{interval = "none"}; otherwise a matrix with columns \code{fit}, \code{lwr}, \code{upr}
+and time row names.
 }
 \description{
 \code{predict()} (and the identical \code{fitted()}) returns the estimated
@@ -27,4 +50,14 @@ counterfactual outcome for the treated average: the synthetic control path
 shifted to the treated unit's pre-treatment baseline. \code{residuals()} returns
 the observed-minus-counterfactual gap, which is approximately zero over the
 pre-period and traces the dynamic treatment effect over the post-period.
+}
+\details{
+With \code{interval = "confidence"}, \code{predict()} returns a per-period band around
+the counterfactual instead of a bare vector, in the \code{lm()} style (a matrix
+with \code{fit}, \code{lwr}, \code{upr}). The band uses the same machinery as
+\code{\link[=augment.sdid]{augment.sdid()}}: by default conformal intervals (Chernozhukov, Wuthrich &
+Zhu 2021), calibrated to the pre-period fit and valid for a single treated
+unit. See \code{\link[=augment.sdid]{augment.sdid()}} for the tidy form (which also returns the
+treatment-effect band and per-period p-values) and \code{\link[=conformal_diagnostics]{conformal_diagnostics()}}
+to check calibration.
 }

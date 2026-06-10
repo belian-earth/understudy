@@ -50,25 +50,66 @@ sdid_paths <- function(object) {
 #' the observed-minus-counterfactual gap, which is approximately zero over the
 #' pre-period and traces the dynamic treatment effect over the post-period.
 #'
+#' With `interval = "confidence"`, `predict()` returns a per-period band around
+#' the counterfactual instead of a bare vector, in the `lm()` style (a matrix
+#' with `fit`, `lwr`, `upr`). The band uses the same machinery as
+#' [augment.sdid()]: by default conformal intervals (Chernozhukov, Wuthrich &
+#' Zhu 2021), calibrated to the pre-period fit and valid for a single treated
+#' unit. See [augment.sdid()] for the tidy form (which also returns the
+#' treatment-effect band and per-period p-values) and [conformal_diagnostics()]
+#' to check calibration.
+#'
 #' @param object A `sdid`.
+#' @param interval `"none"` (default) for the counterfactual vector, or
+#'   `"confidence"` for a `fit`/`lwr`/`upr` matrix.
+#' @param level Confidence level for the interval.
+#' @param method Interval method: `"conformal"` (default), `"bootstrap"`,
+#'   `"jackknife"`, or `"placebo"`.
+#' @param score Conformal conformity score, `"absolute"` or `"signed"` (ignored
+#'   by the resampling methods).
+#' @param replications Resampling replications (resampling methods only).
 #' @param ... Ignored.
-#' @return A numeric vector over time, named by period.
+#' @return A numeric vector over time (named by period) when
+#'   `interval = "none"`; otherwise a matrix with columns `fit`, `lwr`, `upr`
+#'   and time row names.
 #' @name synthdid_predict
 NULL
 
 #' @rdname synthdid_predict
 #' @method predict sdid
 #' @export
-predict.sdid <- function(object, ...) {
+predict.sdid <- function(object, interval = c("none", "confidence"),
+                         level = 0.95,
+                         method = c("conformal", "bootstrap", "jackknife", "placebo"),
+                         score = c("absolute", "signed"), replications = 200, ...) {
+  interval <- rlang::arg_match(interval)
   p <- sdid_paths(object)
-  rlang::set_names(p$synthetic, p$time)
+  if (interval == "none") {
+    return(rlang::set_names(p$synthetic, p$time))
+  }
+  method <- rlang::arg_match(method)
+  score <- rlang::arg_match(score)
+  if (method == "conformal") {
+    band <- conformal_band(object, level, score, target = "counterfactual")
+    lwr <- band$lower
+    upr <- band$upper
+  } else {
+    se <- pointwise_se(object, method, replications, target = "counterfactual")
+    z <- stats::qnorm((1 + level) / 2)
+    lwr <- p$synthetic - z * se
+    upr <- p$synthetic + z * se
+  }
+  matrix(
+    c(p$synthetic, lwr, upr), ncol = 3,
+    dimnames = list(as.character(p$time), c("fit", "lwr", "upr"))
+  )
 }
 
 #' @rdname synthdid_predict
 #' @method fitted sdid
 #' @export
 fitted.sdid <- function(object, ...) {
-  predict(object)
+  predict(object, ...)
 }
 
 #' @rdname synthdid_predict
