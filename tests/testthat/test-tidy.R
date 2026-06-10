@@ -61,6 +61,79 @@ test_that("tidy / glance / augment follow broom conventions", {
   expect_named(a, c("time", "treated", ".fitted", ".resid", "period"))
 })
 
+test_that("augment(conf.int) resampling methods add per-period .se", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  a <- augment(e, conf.int = TRUE, method = "jackknife")
+  expect_true(all(c(".se", ".conf.low", ".conf.high") %in% names(a)))
+  expect_equal(nrow(a), ncol(m$Y))
+  expect_true(all(a$.se >= 0))
+  expect_true(all(a$.conf.low <= a$.resid + 1e-8 & a$.resid - 1e-8 <= a$.conf.high))
+
+  ac <- augment(e, conf.int = TRUE, method = "jackknife", target = "counterfactual")
+  expect_equal((ac$.conf.low + ac$.conf.high) / 2, ac$.fitted)
+
+  set.seed(7)
+  b1 <- augment(e, conf.int = TRUE, method = "bootstrap", replications = 100)$.se
+  set.seed(7)
+  b2 <- augment(e, conf.int = TRUE, method = "bootstrap", replications = 100)$.se
+  expect_identical(b1, b2)
+
+  # resampling methods are guarded against covariates
+  set.seed(1)
+  ecov <- sdid(m$Y, m$N0, m$T0,
+               X = array(stats::rnorm(prod(dim(m$Y))), c(dim(m$Y), 1)))
+  expect_error(augment(ecov, conf.int = TRUE, method = "bootstrap"), "covariate")
+})
+
+test_that("augment(conf.int) defaults to conformal intervals", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  a <- suppressWarnings(augment(e, conf.int = TRUE)) # default method = conformal
+  expect_true(all(c(".conf.low", ".conf.high", ".p.value") %in% names(a)))
+  expect_false(".se" %in% names(a)) # conformal yields intervals, not an SE
+  # symmetric (absolute) band brackets the point effect
+  expect_true(all(a$.conf.low <= a$.resid + 1e-8 & a$.resid - 1e-8 <= a$.conf.high))
+  expect_equal((a$.conf.low + a$.conf.high) / 2, a$.resid)
+  expect_true(all(a$.p.value > 0 & a$.p.value <= 1))
+
+  info <- attr(a, "conformal")
+  expect_equal(info$method, "conformal")
+  expect_true(info$support >= 1)
+
+  # signed score allows asymmetry (band is not centred on .resid in general)
+  as <- suppressWarnings(augment(e, conf.int = TRUE, score = "signed"))
+  expect_true(all(as$.conf.low <= as$.conf.high))
+
+  # conformal works with covariates (residuals are covariate-adjusted)
+  set.seed(1)
+  ecov <- sdid(m$Y, m$N0, m$T0,
+               X = array(stats::rnorm(prod(dim(m$Y))), c(dim(m$Y), 1)))
+  expect_s3_class(suppressWarnings(augment(ecov, conf.int = TRUE)), "tbl_df")
+
+  # requesting an unachievable level warns (diagnostic A)
+  w <- testthat::capture_warnings(augment(e, conf.int = TRUE, conf.level = 0.999))
+  expect_true(any(grepl("achievable", w)))
+})
+
+test_that("conformal_diagnostics reports in-time placebo coverage", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  d <- suppressWarnings(conformal_diagnostics(e, conf.level = 0.9))
+  expect_s3_class(d, "tbl_df")
+  expect_named(d, c("time", "residual", "covered"))
+  expect_equal(nrow(d), m$T0)
+  expect_true(is.logical(d$covered))
+  expect_true(attr(d, "empirical") >= 0 && attr(d, "empirical") <= 1)
+  expect_equal(attr(d, "nominal"), 0.9)
+})
+
 test_that("predict / fitted / residuals describe the counterfactual", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi

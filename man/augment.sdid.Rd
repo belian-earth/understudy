@@ -4,20 +4,68 @@
 \alias{augment.sdid}
 \title{Augment with treated and synthetic-control trajectories}
 \usage{
-\method{augment}{sdid}(x, ...)
+\method{augment}{sdid}(
+  x,
+  conf.int = FALSE,
+  conf.level = 0.95,
+  method = c("conformal", "bootstrap", "jackknife", "placebo"),
+  score = c("absolute", "signed"),
+  replications = 200,
+  target = c("effect", "counterfactual"),
+  diagnostics = FALSE,
+  ...
+)
 }
 \arguments{
 \item{x}{A \code{sdid}.}
 
+\item{conf.int}{Logical; add per-period uncertainty columns.}
+
+\item{conf.level}{Confidence level for the interval.}
+
+\item{method}{Uncertainty method: \code{"conformal"} (default), \code{"bootstrap"},
+\code{"jackknife"}, or \code{"placebo"}.}
+
+\item{score}{Conformal conformity score, \code{"absolute"} (symmetric) or
+\code{"signed"} (asymmetric). Ignored by the resampling methods.}
+
+\item{replications}{Resampling replications (resampling methods only).}
+
+\item{target}{One of \code{"effect"} (interval on \code{.resid}) or \code{"counterfactual"}
+(interval on \code{.fitted}).}
+
+\item{diagnostics}{Logical; for \code{method = "conformal"}, also run
+\code{\link[=conformal_diagnostics]{conformal_diagnostics()}} and attach it as the \code{"calibration"} attribute.}
+
 \item{...}{Ignored.}
 }
 \value{
-A tibble with \code{time}, \code{treated}, \code{.fitted}, \code{.resid}, and \code{period}
-(\code{"pre"}/\code{"post"}).
+A tibble with \code{time}, \code{treated}, \code{.fitted}, \code{.resid}, \code{period}
+(\code{"pre"}/\code{"post"}), and, when \code{conf.int = TRUE}, \code{.conf.low}/\code{.conf.high}
+plus \code{.p.value} (conformal) or \code{.se} (resampling). Conformal results carry a
+\code{"conformal"} attribute (achieved level, support, calibration sensitivity).
 }
 \description{
 Composes \code{\link[=predict.sdid]{predict.sdid()}} and \code{\link[=residuals.sdid]{residuals.sdid()}}
 into a per-period tibble: the observed treated average, the synthetic-control
 counterfactual (\code{.fitted}), and their gap (\code{.resid}). This is the series the
 trajectory plot draws.
+}
+\details{
+With \code{conf.int = TRUE}, per-period uncertainty is added. The default
+\code{method = "conformal"} inverts a permutation test on the counterfactual
+residuals (Chernozhukov, Wuthrich & Zhu 2021): it is valid for a single
+treated unit, works with covariates, and adds \code{.conf.low}, \code{.conf.high}, and
+a per-period \code{.p.value} for the null of no effect. The \code{score} controls the
+shape: \code{"absolute"} (symmetric) or \code{"signed"} (asymmetric, honouring skew but
+needing more pre-periods). The resampling methods (\code{"bootstrap"},
+\code{"jackknife"}, \code{"placebo"}) instead take the per-period standard deviation
+across resamples and add \code{.se}; these suit many-treated / event-study designs
+and are not available with covariates.
+
+\code{target} selects what the interval describes: the treatment effect
+(\code{"effect"}, default, bracketing \code{.resid}) or the counterfactual level
+(\code{"counterfactual"}, bracketing \code{.fitted}). All bands are \emph{pointwise}, not
+simultaneous. Conformal validity rests on residual exchangeability;
+\code{diagnostics = TRUE} (or \code{\link[=conformal_diagnostics]{conformal_diagnostics()}}) checks it empirically.
 }

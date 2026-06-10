@@ -41,16 +41,30 @@ est_se <- sdid(Y, N0, T0, se = "bootstrap")
 est_se # print now shows the standard error
 confint(est_se, method = "bootstrap") # confint works as before
 tidy(est_se)
-augment(est_se) # adds se to the augment() output as well
 
-augment(est_se) |>
-  tidyr::pivot_longer(
-    c(treated, .fitted),
-    names_to = "type",
-    values_to = "value"
-  ) |>
-  ggplot(aes(time, value, color = type)) +
-  geom_line() +
+# --- Per-period uncertainty on the counterfactual -----------------------------
+# augment(conf.int = TRUE) defaults to CONFORMAL intervals (Chernozhukov,
+# Wuthrich & Zhu 2021): valid for a single treated unit, covariate-friendly, and
+# calibrated to the pre-period fit. It adds .conf.low / .conf.high and a
+# per-period .p.value for the null of no effect.
+augment(est, conf.int = TRUE) # effect band on .resid, with .p.value
+augment(est, conf.int = TRUE, score = "signed") # allow asymmetry
+augment(est, conf.int = TRUE, target = "counterfactual") # band on .fitted
+
+# Check calibration before trusting the bands (in-time placebo coverage).
+conformal_diagnostics(est)
+
+# The resampling methods (bootstrap/jackknife/placebo) give per-period .se
+# instead; use them for many-treated / event-study designs.
+set.seed(1)
+augment(est, conf.int = TRUE, method = "placebo")
+
+# Trajectory plot with the conformal band on the counterfactual.
+augment(est, conf.int = TRUE, target = "counterfactual") |>
+  ggplot(aes(time)) +
+  geom_ribbon(aes(ymin = .conf.low, ymax = .conf.high), alpha = 0.2) +
+  geom_line(aes(y = .fitted), linetype = "dashed") +
+  geom_line(aes(y = treated)) +
   theme_minimal()
 
 

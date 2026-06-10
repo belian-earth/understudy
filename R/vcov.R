@@ -125,12 +125,17 @@ cluster_groups <- function(object) {
   unname(split(seq_len(N), cl))
 }
 
-bootstrap_se <- function(object, replications) {
+# Resample index sets for each method, returned as
+# list(index = <list of 1-based row vectors>, n0 = <int>, fixed.weights = <lgl>),
+# or NULL when the method is undefined for the design. Drawing indices here (not
+# inside the SE aggregation) lets the scalar and pointwise paths consume the
+# identical RNG draw, so set.seed parity is preserved across both.
+bootstrap_index <- function(object, replications) {
   setup <- attr(object, "setup")
   N <- nrow(setup$Y)
   N0 <- setup$N0
   if (N0 == N - 1) {
-    return(NA_real_)
+    return(NULL)
   }
   groups <- cluster_groups(object)
   G <- length(groups)
@@ -146,11 +151,10 @@ bootstrap_se <- function(object, replications) {
       n0[count] <- sum(ind <= N0)
     }
   }
-  est <- refit_batch(object, index, n0, fixed.weights = FALSE)
-  sqrt((replications - 1) / replications) * stats::sd(est)
+  list(index = index, n0 = n0, fixed.weights = FALSE)
 }
 
-placebo_se <- function(object, replications) {
+placebo_index <- function(object, replications) {
   setup <- attr(object, "setup")
   N <- nrow(setup$Y)
   N0 <- setup$N0
@@ -167,26 +171,49 @@ placebo_se <- function(object, replications) {
   }
   index <- replicate(replications, sample.int(N0, N0), simplify = FALSE)
   n0 <- rep(N0 - N1, replications)
-  est <- refit_batch(object, index, n0, fixed.weights = FALSE)
-  sqrt((replications - 1) / replications) * stats::sd(est)
+  list(index = index, n0 = n0, fixed.weights = FALSE)
 }
 
-jackknife_se <- function(object) {
+jackknife_index <- function(object) {
   setup <- attr(object, "setup")
   weights <- attr(object, "weights")
   N <- nrow(setup$Y)
   N0 <- setup$N0
   if (N0 == N - 1 || sum(weights$omega != 0) == 1) {
-    return(NA_real_)
+    return(NULL)
   }
   groups <- cluster_groups(object)
   G <- length(groups)
   if (G < 2) {
-    return(NA_real_)
+    return(NULL)
   }
   index <- lapply(seq_len(G), function(g) sort(unlist(groups[-g])))
   n0 <- vapply(index, function(ind) sum(ind <= N0), integer(1))
-  est <- refit_batch(object, index, n0, fixed.weights = TRUE)
+  list(index = index, n0 = n0, fixed.weights = TRUE)
+}
+
+bootstrap_se <- function(object, replications) {
+  d <- bootstrap_index(object, replications)
+  if (is.null(d)) {
+    return(NA_real_)
+  }
+  est <- refit_batch(object, d$index, d$n0, d$fixed.weights)
+  sqrt((replications - 1) / replications) * stats::sd(est)
+}
+
+placebo_se <- function(object, replications) {
+  d <- placebo_index(object, replications)
+  est <- refit_batch(object, d$index, d$n0, d$fixed.weights)
+  sqrt((replications - 1) / replications) * stats::sd(est)
+}
+
+jackknife_se <- function(object) {
+  d <- jackknife_index(object)
+  if (is.null(d)) {
+    return(NA_real_)
+  }
+  est <- refit_batch(object, d$index, d$n0, d$fixed.weights)
+  G <- length(d$index)
   sqrt(((G - 1) / G) * (G - 1) * stats::var(est))
 }
 
@@ -228,5 +255,75 @@ refit_batch <- function(object, index, n0, fixed.weights) {
       update.lambda, update.omega, opts$min.decrease,
       as.integer(opts$max.iter), as.integer(max.iter.pre), use.sparsify
     )
+  }
+}
+
+# Like refit_batch, but returns the per-period treated and synthetic-control
+# trajectories for each resample (reps x T matrices) rather than a scalar per
+# replication. Used for pointwise uncertainty. No-covariate path only.
+refit_paths <- function(object, index, n0, fixed.weights) {
+  setup <- attr(object, "setup")
+  if (dim(setup$X)[3] > 0) {
+    cli::cli_abort(c(
+      "Pointwise confidence intervals are not yet supported for fits with covariates.",
+      "i" = "Use {.code conf.int = FALSE}, or refit without covariates."
+    ))
+  }
+  opts <- attr(object, "opts")
+  weights <- attr(object, "weights")
+  update.lambda <- if (fixed.weights) FALSE else isTRUE(opts$update.lambda)
+  update.omega <- if (fixed.weights) FALSE else isTRUE(opts$update.omega)
+
+  Y <- setup$Y
+  storage.mode(Y) <- "double"
+  idx <- lapply(index, function(v) as.integer(v - 1L))
+  use.sparsify <- !fixed.weights
+  max.iter.pre <- if (fixed.weights) opts$max.iter else 100
+  res <- vcov_paths_rs(
+    Y, as.integer(setup$T0),
+    as.double(weights$lambda), as.double(weights$omega),
+    idx, as.integer(n0),
+    opts$zeta.lambda, opts$zeta.omega, opts$lambda.intercept, opts$omega.intercept,
+    update.lambda, update.omega, opts$min.decrease,
+    as.integer(opts$max.iter), as.integer(max.iter.pre), use.sparsify
+  )
+  reps <- length(index)
+  list(
+    treated = matrix(res$treated, nrow = reps, ncol = res$t, byrow = TRUE),
+    synthetic = matrix(res$synthetic, nrow = reps, ncol = res$t, byrow = TRUE)
+  )
+}
+
+# Pointwise (per-period) standard error of either the treatment effect
+# (`target = "effect"`, the observed-minus-counterfactual gap) or the synthetic
+# counterfactual level (`target = "counterfactual"`), via the same resampling as
+# the scalar SE. Returns a length-T vector (NA for an undefined design, with a
+# warning). These bands are pointwise, not simultaneous.
+pointwise_se <- function(object, method, replications, target) {
+  method <- if (is.null(method)) {
+    select_se_method(object)
+  } else {
+    rlang::arg_match(method, c("bootstrap", "jackknife", "placebo"))
+  }
+  d <- switch(method,
+    bootstrap = bootstrap_index(object, replications),
+    jackknife = jackknife_index(object),
+    placebo   = placebo_index(object, replications)
+  )
+  T <- ncol(attr(object, "setup")$Y)
+  if (is.null(d)) {
+    cli::cli_warn(
+      "The {.val {method}} pointwise standard error is undefined for this design; returning NA."
+    )
+    return(rep(NA_real_, T))
+  }
+  paths <- refit_paths(object, d$index, d$n0, d$fixed.weights)
+  mat <- if (target == "effect") paths$treated - paths$synthetic else paths$synthetic
+  if (method == "jackknife") {
+    G <- nrow(mat)
+    apply(mat, 2, function(col) sqrt(((G - 1) / G) * (G - 1) * stats::var(col)))
+  } else {
+    R <- nrow(mat)
+    apply(mat, 2, function(col) sqrt((R - 1) / R) * stats::sd(col))
   }
 }
