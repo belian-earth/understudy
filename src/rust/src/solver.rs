@@ -1,8 +1,11 @@
 //! Frank-Wolfe solver for synthetic-control weights.
 //!
 //! Faithful port of `fw.step` and `sc.weight.fw` from the `synthdid` R package
-//! (R/solver.R). Matrix-vector products use faer, which dispatches to AVX/FMA
-//! at runtime (portable, vectorised). The one optimisation over the reference:
+//! (R/solver.R). The matrix-vector kernels are hand-written as zipped-slice
+//! iterators (bounds-check free) and compiled twice: once for AVX2+FMA, once at
+//! baseline, with the caller dispatching on the CPU at runtime. This matches a
+//! tuned BLAS gemv on these small matrices without `target-cpu=native` and
+//! without a linear-algebra dependency. The one optimisation over the reference:
 //! the objective's residual is obtained from `ax + step * d_err` rather than a
 //! second matvec, since `A %*% lambda_new == A %*% lambda + step * A %*% d.x`
 //! and `A %*% d.x == d_err` (already formed for the line search). The gradient
@@ -14,20 +17,77 @@
 //! for solver-level parity tests.
 
 use extendr_api::prelude::*;
-use faer::{Col, MatRef};
 
-/// Matrix-vector product `A %*% x` for a column-major `MatRef`.
-fn matvec(a: MatRef<'_, f64>, x: &[f64]) -> Vec<f64> {
-    let xc = Col::<f64>::from_fn(a.ncols(), |i| x[i]);
-    let y = a * xc.as_ref();
-    (0..a.nrows()).map(|i| y[i]).collect()
+// Matrix-vector kernels. The loop bodies are written so the inner loop is
+// contiguous and autovectorisable; the `*_kernel` functions are compiled once
+// for AVX2+FMA and once at baseline, and `matvec`/`tmatvec` dispatch on the
+// CPU's features at runtime (portable, no `target-cpu=native`). On non-x86 the
+// baseline path is used (aarch64 already has NEON enabled by default).
+
+/// `A %*% x` for a column-major `n x m` block. Column-outer / row-inner so the
+/// inner loop is an axpy; slicing both sides to equal length lets the compiler
+/// drop bounds checks and vectorise (AVX/FMA under the feature-gated callers).
+#[inline(always)]
+fn matvec_kernel(a: &[f64], n: usize, m: usize, x: &[f64], out: &mut [f64]) {
+    out.fill(0.0);
+    for c in 0..m {
+        let xc = x[c];
+        let col = &a[c * n..c * n + n];
+        for (o, &av) in out.iter_mut().zip(col) {
+            *o += av * xc;
+        }
+    }
 }
 
-/// Transposed matrix-vector product `t(A) %*% r` for a column-major `MatRef`.
-fn tmatvec(a: MatRef<'_, f64>, r: &[f64]) -> Vec<f64> {
-    let rc = Col::<f64>::from_fn(a.nrows(), |i| r[i]);
-    let y = a.transpose() * rc.as_ref();
-    (0..a.ncols()).map(|i| y[i]).collect()
+/// `t(A) %*% r` for a column-major `n x m` block; each output is a contiguous
+/// dot product (vectorised as an FMA reduction).
+#[inline(always)]
+fn tmatvec_kernel(a: &[f64], n: usize, m: usize, r: &[f64], out: &mut [f64]) {
+    for (j, o) in out.iter_mut().enumerate() {
+        let col = &a[j * n..j * n + n];
+        *o = col.iter().zip(r).map(|(&av, &rv)| av * rv).sum();
+    }
+    let _ = m; // `m` equals `out.len()`; kept for signature symmetry with matvec.
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn matvec_avx(a: &[f64], n: usize, m: usize, x: &[f64], out: &mut [f64]) {
+    matvec_kernel(a, n, m, x, out);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn tmatvec_avx(a: &[f64], n: usize, m: usize, r: &[f64], out: &mut [f64]) {
+    tmatvec_kernel(a, n, m, r, out);
+}
+
+/// Matrix-vector product `A %*% x` for a column-major `n x m` block.
+fn matvec(a: &[f64], n: usize, m: usize, x: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0f64; n];
+    #[cfg(target_arch = "x86_64")]
+    {
+        if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
+            unsafe { matvec_avx(a, n, m, x, &mut out) };
+            return out;
+        }
+    }
+    matvec_kernel(a, n, m, x, &mut out);
+    out
+}
+
+/// Transposed product `t(A) %*% r` for a column-major `n x m` block; length `m`.
+fn tmatvec(a: &[f64], n: usize, m: usize, r: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0f64; m];
+    #[cfg(target_arch = "x86_64")]
+    {
+        if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
+            unsafe { tmatvec_avx(a, n, m, r, &mut out) };
+            return out;
+        }
+    }
+    tmatvec_kernel(a, n, m, r, &mut out);
+    out
 }
 
 /// Index of the first minimum, matching R's `which.min` tie-breaking.
@@ -77,7 +137,7 @@ pub(crate) fn sc_weight_fw_core(
     } else {
         y_data.to_vec()
     };
-    let a = MatRef::from_column_major_slice(&ydm[0..t0 * n0], n0, t0);
+    let a = &ydm[0..t0 * n0];
     let b = &ydm[t0 * n0..ncols * n0];
 
     let eta = n0 as f64 * zeta * zeta;
@@ -94,9 +154,9 @@ pub(crate) fn sc_weight_fw_core(
         }
 
         // Gradient: half.grad = t(Ax - b) %*% A + eta * x   (Ax fresh, as in the reference)
-        let ax = matvec(a, &lambda);
+        let ax = matvec(a, n0, t0, &lambda);
         let resid: Vec<f64> = (0..n0).map(|i| ax[i] - b[i]).collect();
-        let mut half_grad = tmatvec(a, &resid);
+        let mut half_grad = tmatvec(a, n0, t0, &resid);
         for j in 0..t0 {
             half_grad[j] += eta * lambda[j];
         }
@@ -112,7 +172,7 @@ pub(crate) fn sc_weight_fw_core(
             dx_sq += dxj * dxj;
         }
         // d.err = A[, i] - Ax  (also equals A %*% d.x, used below to advance ax)
-        let d_err: Vec<f64> = (0..n0).map(|r| a[(r, i)] - ax[r]).collect();
+        let d_err: Vec<f64> = (0..n0).map(|r| a[i * n0 + r] - ax[r]).collect();
 
         let mut step = 0.0f64;
         if dx_sq != 0.0 {

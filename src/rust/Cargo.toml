@@ -15,7 +15,6 @@ path = 'document.rs'
 
 [dependencies]
 extendr-api = '0.8.1'
-faer = '0.24'
 rayon = '1.11'
 
 [profile.release]
