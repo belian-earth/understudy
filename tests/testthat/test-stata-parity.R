@@ -26,3 +26,16 @@ test_that("staggered: gender-quota ATT and per-cohort effects match Stata sdid",
   got <- stats::setNames(tab$estimate, tab$adoption)
   expect_equal(got[names(golden)], golden, tolerance = 1e-4)
 })
+
+test_that("staggered projected covariates match Kranz's xsynthdid", {
+  quota <- readRDS(test_path("fixtures", "quota.rds"))
+  quota <- quota[!is.na(quota$lngdp), ]
+  fit <- suppressMessages(
+    sdid(quota, outcome = womparl, unit = country, time = year,
+         treatment = quota, covariates = lngdp) # projected (default)
+  )
+  # 8.05289 reproduces xsynthdid::adjust.outcome.for.x exactly (one global beta
+  # over not-yet-treated cells). Stata sdid reports 8.05927 for projected, a
+  # small Stata-side implementation difference.
+  expect_equal(as.numeric(fit), 8.05289, tolerance = 1e-4)
+})

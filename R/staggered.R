@@ -12,12 +12,27 @@ run_staggered <- function(panel, method, se, call, ...) {
   cohorts <- panel$cohorts
   T <- ncol(Y)
 
+  # Projected covariates: estimate one global beta over all not-yet-treated
+  # cells (Kranz 2022 uses a single coefficient, as does Stata sdid for staggered
+  # designs), residualise the outcome once, then fit each cohort plain on the
+  # adjusted outcome. (Optimized covariates stay per-cohort, via run_sdid.)
+  dots <- list(...)
+  cov_method <- if (is.null(dots$cov_method)) "projected" else dots$cov_method
+  beta <- numeric(0)
+  if (dim(X)[3] > 0 && cov_method == "projected") {
+    beta <- project_beta(Y, X, panel$W == 0)
+    for (k in seq_len(dim(X)[3])) Y <- Y - beta[k] * X[, , k]
+    X <- array(dim = c(dim(Y), 0))
+    dots$cov_method <- NULL
+  }
+
   blocks <- lapply(cohorts, function(a) {
     treated_a <- which(adopt == a)
     rows <- c(never, treated_a) # controls first, treated last
-    fit <- run_sdid(
+    fit <- rlang::exec(
+      run_sdid,
       Y[rows, , drop = FALSE], length(never), a - 1L,
-      X[rows, , , drop = FALSE], method, se = NULL, call = NULL, ...
+      X[rows, , , drop = FALSE], method, se = NULL, call = NULL, !!!dots
     )
     list(
       adoption = colnames(Y)[a], cohort = a,
@@ -36,8 +51,8 @@ run_staggered <- function(panel, method, se, call, ...) {
   est <- new_sdid_staggered(
     att,
     estimator = method, blocks = blocks,
-    setup = list(Y = Y, X = X, N0 = length(never), adopt = adopt, cohorts = cohorts,
-                 cluster = panel$cluster),
+    setup = list(Y = Y, X = panel$X, N0 = length(never), adopt = adopt,
+                 cohorts = cohorts, cluster = panel$cluster, beta = beta),
     call = call
   )
   if (!isFALSE(se) && !is.null(se)) {

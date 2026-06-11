@@ -56,7 +56,9 @@ sdid_fit <- function(Y, N0, T0,
   beta_proj <- NULL
   Yw <- Y
   if (projected) {
-    beta_proj <- project_beta(Y, X, N0, T0)
+    # Block W = 0 mask: every control cell, plus treated units' pre-periods.
+    w0 <- !((row(Y) > N0) & (col(Y) > T0))
+    beta_proj <- project_beta(Y, X, w0)
     for (k in seq_len(ncov)) Yw <- Yw - beta_proj[k] * X[, , k]
     if (missing(noise.level)) {
       noise.level <- stats::sd(apply(Yw[1:N0, 1:T0, drop = FALSE], 1, diff))
@@ -140,20 +142,21 @@ attach_inference <- function(object, se, replications) {
 
 # --- internal helpers -------------------------------------------------------
 
-# Projected-covariate coefficients (Kranz 2022): a two-way fixed-effects OLS of
-# the outcome on the covariates over the not-yet-treated cells (W_it = 0, i.e.
-# controls in every period plus treated units in their pre-periods), so beta
-# reflects the covariate-outcome relationship uncontaminated by the treatment
-# effect or the weight optimisation. Returns a length-`ncov` vector.
-project_beta <- function(Y, X, N0, T0) {
+# Projected-covariate coefficients (Kranz 2022): a single two-way fixed-effects
+# OLS of the outcome on the covariates over the not-yet-treated cells (`w0` is
+# the logical W_it == 0 mask: controls in every period plus treated units in
+# their pre-periods), so beta reflects the covariate-outcome relationship
+# uncontaminated by the treatment effect or the weight optimisation. Matches
+# `lm(y ~ x + factor(time) + factor(unit), subset = W == 0)`. Returns a
+# length-`ncov` vector.
+project_beta <- function(Y, X, w0) {
   ncov <- dim(X)[3]
-  unit <- as.vector(row(Y))
-  time <- as.vector(col(Y))
-  # Exposed cells are treated units (row > N0) in post periods (col > T0).
-  w0 <- !((unit > N0) & (time > T0))
-  yv <- as.vector(Y)[w0]
-  xv <- vapply(seq_len(ncov), function(k) as.vector(X[, , k])[w0], numeric(sum(w0)))
-  design <- cbind(xv, stats::model.matrix(~ factor(unit[w0]) + factor(time[w0])))
+  sel <- as.vector(w0)
+  yv <- as.vector(Y)[sel]
+  xv <- vapply(seq_len(ncov), function(k) as.vector(X[, , k])[sel], numeric(sum(sel)))
+  unit <- as.vector(row(Y))[sel]
+  time <- as.vector(col(Y))[sel]
+  design <- cbind(xv, stats::model.matrix(~ factor(unit) + factor(time)))
   unname(stats::lm.fit(design, yv)$coefficients[seq_len(ncov)])
 }
 
