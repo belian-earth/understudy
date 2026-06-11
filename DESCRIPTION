@@ -9,9 +9,10 @@ Authors@R: c(
 Description: A reimplementation of the synthetic difference-in-differences
     estimator of Arkhangelsky, Athey, Hainmueller, Imbens and Wager (2021)
     <doi:10.1257/aer.20190159>, with the Frank-Wolfe weight solver written
-    in 'Rust' via 'extendr' and 'faer'. Aims for numerical parity with the
-    reference 'synthdid' R package while providing tidyverse-friendly inputs
-    and outputs.
+    in 'Rust' via 'extendr'. Aims for numerical parity with the reference
+    'synthdid' R package while providing tidyverse-friendly inputs and
+    outputs, staggered adoption, event-study effects, and conformal
+    inference for the counterfactual.
 License: Apache License (>= 2)
 URL: https://github.com/belian-earth/understudy
 BugReports: https://github.com/belian-earth/understudy/issues
@@ -31,8 +32,12 @@ Imports:
     vctrs (>= 0.6.0)
 Suggests:
     broom,
+    ggplot2,
+    knitr,
+    rmarkdown,
     synthdid,
     testthat (>= 3.0.0),
     withr
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 LazyData: true

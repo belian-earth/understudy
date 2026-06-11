@@ -3,6 +3,15 @@ url: https://belian-earth.github.io/understudy/
 template:
   bootstrap: 5
 
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - getting-started
+  - inference
+  - covariates
+  - staggered
+
 reference:
 - title: Estimation
   desc: >
@@ -15,10 +24,19 @@ reference:
   - sdid_panel
 
 - title: Inference
-  desc: Standard errors and confidence intervals (bootstrap, jackknife, placebo).
+  desc: >
+    Standard errors and confidence intervals for the overall effect (bootstrap,
+    jackknife, placebo), and conformal inference for the counterfactual.
   contents:
   - vcov.sdid
   - confint.sdid
+  - conformal_test
+  - conformal_diagnostics
+
+- title: Event study
+  desc: Dynamic (per-event-time) effects, for block and staggered designs.
+  contents:
+  - event_study
 
 - title: Inspect and extract
   desc: Summaries, fitted weights, and the synthetic-control counterfactual.

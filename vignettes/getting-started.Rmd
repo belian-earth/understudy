@@ -1,0 +1,107 @@
+---
+title: "Getting started"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5)
+```
+
+Synthetic difference-in-differences (SDID, Arkhangelsky et al. 2021) estimates
+the effect of a treatment that switches on for some units at some time, using a
+panel of treated and control units. It sits between difference-in-differences
+and the synthetic control method: like DiD it allows treated and control units
+to sit at different levels, and like synthetic control it reweights control
+units (and time periods) so the comparison rests on units that tracked the
+treated unit before treatment, rather than on a parallel-trends assumption.
+
+`understudy` provides this estimator with an `lm()`-style interface.
+
+```{r}
+library(understudy)
+```
+
+## The data
+
+SDID needs a **balanced** long panel: one row per unit and time, with a 0/1
+treatment indicator that switches on (and stays on) at the adoption period. The
+bundled `california_prop99` data is the canonical example: per-capita cigarette
+sales for 39 US states over 1970-2000, where California raised tobacco taxes via
+Proposition 99 in 1989.
+
+```{r}
+head(california_prop99)
+```
+
+## Estimate
+
+`sdid()` goes straight from the data frame to an estimate. Columns can be
+referred to lazily, by bare name, string, or position.
+
+```{r}
+est <- sdid(california_prop99, outcome = PacksPerCapita, unit = State,
+            time = Year, treatment = treated)
+est
+```
+
+The estimate is about `r round(as.numeric(est), 1)` packs per capita: Proposition
+99 reduced cigarette sales. The print method shows the design, the *effective*
+(weight-concentration adjusted) sample sizes, and the most influential unit and
+time weights.
+
+## The three estimators
+
+SDID is the default. Its synthetic-control (`"sc"`) and classical
+difference-in-differences (`"did"`) special cases are one argument away.
+
+```{r}
+round(c(
+  sdid = as.numeric(sdid(california_prop99, method = "sdid")),
+  sc   = as.numeric(sdid(california_prop99, method = "sc")),
+  did  = as.numeric(sdid(california_prop99, method = "did"))
+), 2)
+```
+
+## Extract
+
+The fit behaves like other R model objects.
+
+```{r}
+coef(est)            # the ATT, named "att"
+head(omega(est))     # unit weights (lambda() and betas() likewise)
+```
+
+`summary()` reports the design and the effective sample sizes; `tidy()`,
+`glance()`, and `augment()` give the broom-style tibbles.
+
+```{r}
+glance(est)
+```
+
+## Plot
+
+The trajectory plot shows the treated average against its synthetic-control
+counterfactual; the post-period gap is the estimated effect. The onset is
+marked.
+
+```{r}
+plot(est)
+```
+
+The weight plot shows which control units make up the synthetic California.
+
+```{r}
+plot(est, type = "weights")
+```
+
+## Where next
+
+- `vignette("inference")` — standard errors, confidence intervals, and the
+  conformal toolkit for per-period and whole-path uncertainty.
+- `vignette("covariates")` — adjusting for time-varying covariates.
+- `vignette("staggered")` — staggered adoption and event-study (dynamic)
+  effects.

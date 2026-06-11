@@ -1,0 +1,100 @@
+---
+title: "Covariates"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Covariates}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Time-varying covariates can confound the outcome. SDID adjusts for them by
+removing their effect from the outcome before fitting: it works with the
+residuals `Y - Xβ`. The only question is how `β` is estimated, and `understudy`
+offers the two methods from the literature.
+
+```{r}
+library(understudy)
+```
+
+## A panel with covariates
+
+We build a small balanced panel with two covariates and a block adoption (three
+units treated from period 6).
+
+```{r}
+set.seed(5)
+n_unit <- 12L; n_time <- 8L
+panel <- expand.grid(unit = 1:n_unit, year = 1:n_time)
+panel <- panel[order(panel$unit, panel$year), ]
+panel$price  <- stats::rnorm(n_unit * n_time)
+panel$income <- stats::rnorm(n_unit * n_time)
+panel$packs  <- stats::rnorm(n_unit * n_time) + 0.6 * panel$price - 0.3 * panel$income
+panel$treated <- as.integer(panel$unit > 9L & panel$year > 5L)
+```
+
+Covariates are passed to `covariates =`, as bare names or strings (all of one
+kind, not a mix).
+
+```{r}
+fit <- sdid(panel, outcome = packs, unit = unit, time = year,
+            treatment = treated, covariates = c(price, income))
+fit
+betas(fit)   # fitted covariate coefficients
+```
+
+## Two methods: projected (default) and optimized
+
+`cov_method` selects how `β` is estimated.
+
+- **`"projected"` (the default; Kranz 2022).** Estimate `β` from a two-way
+  fixed-effects regression of the outcome on the covariates over the
+  *not-yet-treated* observations (controls in every period, plus treated units
+  in their pre-periods), then residualise and run plain SDID. Because `β` never
+  sees the treated post-period outcome, it cannot absorb the treatment effect.
+- **`"optimized"` (Arkhangelsky et al. 2021).** Solve `β` jointly with the unit
+  and time weights inside the estimator. This matches the R `synthdid` package.
+
+```{r}
+proj <- sdid(panel, outcome = packs, unit = unit, time = year,
+             treatment = treated, covariates = c(price, income))            # projected
+opt  <- sdid(panel, outcome = packs, unit = unit, time = year,
+             treatment = treated, covariates = c(price, income),
+             cov_method = "optimized")
+c(projected = as.numeric(proj), optimized = as.numeric(opt))
+```
+
+We default to projected because it is more robust (the optimized solve can be
+sensitive to covariates measured on very different scales) and because it keeps
+the conformal inference of `vignette("inference")` valid with covariates: the
+counterfactual residuals stay independent of the treated post-period outcome.
+
+```{r}
+conformal_diagnostics(proj)   # calibration still holds with covariates
+```
+
+Use `cov_method = "optimized"` when you specifically want parity with R
+`synthdid`. If you use optimized with covariates on very different scales,
+standardise them first.
+
+## The matrix interface
+
+If you already hold your data as arrays, an `N x T` outcome matrix (controls
+first, treated last; pre-periods first) and an `N x T x C` covariate array go
+straight into `sdid()`. `panel_matrices()` produces exactly this layout.
+
+```{r}
+mats <- panel_matrices(panel, unit = unit, time = year, outcome = packs,
+                       treatment = treated, covariates = c(price, income))
+e_mat <- sdid(mats$Y, mats$N0, mats$T0, X = mats$X)
+all.equal(as.numeric(e_mat), as.numeric(fit))   # same result, two front doors
+```
+
+A single covariate may be passed as a plain matrix:
+
+```{r}
+sdid(mats$Y, mats$N0, mats$T0, X = mats$X[, , 1])
+```

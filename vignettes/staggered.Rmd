@@ -1,0 +1,102 @@
+---
+title: "Staggered adoption and event study"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Staggered adoption and event study}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5)
+```
+
+Often units adopt treatment at different times. `understudy` handles this
+*staggered adoption* design automatically, and reports both an overall effect
+and, through `event_study()`, how the effect evolves relative to each cohort's
+adoption.
+
+```{r}
+library(understudy)
+```
+
+## A staggered panel
+
+We simulate 30 units over 12 periods: units 19-24 adopt at period 7, units 25-30
+adopt at period 10, and the rest are never treated.
+
+```{r}
+set.seed(11)
+n_unit <- 30L; n_time <- 12L
+df <- expand.grid(unit = 1:n_unit, time = 1:n_time)
+df <- df[order(df$unit, df$time), ]
+adopt <- ifelse(df$unit %in% 19:24, 7L, ifelse(df$unit %in% 25:30, 10L, Inf))
+df$treated <- as.integer(df$time >= adopt)
+df$y <- stats::rnorm(n_unit * n_time) + 0.1 * df$unit + 0.05 * df$time + 1.5 * df$treated
+```
+
+`sdid()` detects the staggered structure from the treatment series and announces
+it. No change in syntax is needed.
+
+```{r}
+fit <- sdid(df, outcome = y, unit = unit, time = time, treatment = treated)
+fit
+```
+
+The overall ATT is a cohort-count-weighted average of a separate SDID fit for
+each adoption cohort against the never-treated controls (Clarke et al. 2023);
+the per-cohort breakdown is shown in the print output and in `glance()`.
+
+```{r}
+glance(fit)
+```
+
+Standard errors work as in the block case (`vcov()`, `confint()`, `tidy()`),
+reusing the fixed per-cohort weights across resamples.
+
+```{r}
+set.seed(1)
+tidy(fit, conf.int = TRUE, method = "jackknife")
+```
+
+## Event study: dynamic effects
+
+The overall ATT averages over time and cohorts. `event_study()` instead reports
+the effect by **event time** `e = period - adoption`, pooled across cohorts.
+`e < 0` is pre-treatment (where the effect should be near zero if the synthetic
+control is credible), `e = 0` is the first treated period.
+
+```{r}
+es <- event_study(fit)
+es
+```
+
+`conf.int = TRUE` adds conformal bands: the pre-event estimates form the
+reference against which post-event effects are tested, so pre-event intervals
+should straddle zero and a post-event interval clear of zero is a detected
+effect.
+
+```{r}
+event_study(fit, conf.int = TRUE)
+```
+
+The plot method draws the canonical event-study chart, with error bars, a zero
+line, and a marker at the onset.
+
+```{r}
+plot(event_study(fit, conf.int = TRUE))
+```
+
+This is the picture reviewers usually ask for: a flat, zero-straddling
+pre-period supports the design, and the post-period traces how the effect builds
+or fades. `event_study()` also works on a single-adoption (block) fit, where
+event time is simply calendar time shifted to the treatment date.
+
+## Notes
+
+- Covariates work in staggered designs too (see `vignette("covariates")`); the
+  projected method estimates one global coefficient and adjusts the outcome
+  before fitting each cohort.
+- The cross-cohort aggregation in `event_study()` is an extension beyond the
+  per-cohort event studies reported by Stata `sdid`; `n_cohorts` and `n_treated`
+  record how the composition changes across event time.
