@@ -100,8 +100,11 @@ glance.sdid <- function(x, ...) {
 #' residuals (Chernozhukov, Wuthrich & Zhu 2021): it is valid for a single
 #' treated unit, works with covariates, and adds `.conf.low`, `.conf.high`, and
 #' a per-period `.p.value` for the null of no effect. The `score` controls the
-#' shape: `"absolute"` (symmetric) or `"signed"` (asymmetric, honouring skew but
-#' needing more pre-periods). The resampling methods (`"bootstrap"`,
+#' shape: `"normalized"` (default) studentizes by a per-period scale so the band
+#' widens where the controls are genuinely harder to predict (and stays flat
+#' otherwise); `"absolute"` is symmetric constant-width; `"signed"` is
+#' asymmetric, honouring skew but needing more pre-periods. The resampling
+#' methods (`"bootstrap"`,
 #' `"jackknife"`, `"placebo"`) instead take the per-period standard deviation
 #' across resamples and add `.se`; these suit many-treated / event-study designs
 #' and are not available with covariates.
@@ -117,8 +120,9 @@ glance.sdid <- function(x, ...) {
 #' @param conf.level Confidence level for the interval.
 #' @param method Uncertainty method: `"conformal"` (default), `"bootstrap"`,
 #'   `"jackknife"`, or `"placebo"`.
-#' @param score Conformal conformity score, `"absolute"` (symmetric) or
-#'   `"signed"` (asymmetric). Ignored by the resampling methods.
+#' @param score Conformal conformity score: `"normalized"` (default, per-period
+#'   scaled width), `"absolute"` (symmetric constant width), or `"signed"`
+#'   (asymmetric). Ignored by the resampling methods.
 #' @param replications Resampling replications (resampling methods only).
 #' @param target One of `"effect"` (interval on `.resid`) or `"counterfactual"`
 #'   (interval on `.fitted`).
@@ -133,7 +137,7 @@ glance.sdid <- function(x, ...) {
 #' @export
 augment.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
                          method = c("conformal", "bootstrap", "jackknife", "placebo"),
-                         score = c("absolute", "signed"),
+                         score = c("normalized", "absolute", "signed"),
                          replications = 200,
                          target = c("effect", "counterfactual"),
                          diagnostics = FALSE, ...) {

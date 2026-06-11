@@ -67,6 +67,46 @@ conformal_pvalues <- function(resid, pre, score) {
   }, numeric(1))
 }
 
+# Per-period scale for normalized ("studentized") conformal: the idiosyncratic
+# volatility of the control units at each period, from the cross-control SD of
+# the two-way (unit + time) demeaned, covariate-adjusted control outcomes. Only
+# the relative shape across periods matters (the absolute level is absorbed by
+# the conformal quantile), so this widens the band where the data warrant it
+# (e.g. persistent outcomes whose controls diverge with horizon) and stays flat
+# otherwise. Falls back to a constant scale when there are too few controls.
+period_scale <- function(object) {
+  setup <- attr(object, "setup")
+  w <- attr(object, "weights")
+  Y <- setup$Y
+  if (dim(setup$X)[3] > 0) {
+    for (k in seq_len(dim(setup$X)[3])) Y <- Y - w$beta[k] * setup$X[, , k]
+  }
+  ctrl <- Y[seq_len(setup$N0), , drop = FALSE]
+  nt <- ncol(ctrl)
+  if (nrow(ctrl) < 2) {
+    cli::cli_warn("Normalized conformal needs at least 2 controls; using a constant scale.")
+    return(rep(1, nt))
+  }
+  rm <- rowMeans(ctrl)
+  cm <- colMeans(ctrl)
+  gm <- mean(ctrl)
+  resid <- ctrl - matrix(rm, nrow(ctrl), nt) -
+    matrix(cm, nrow(ctrl), nt, byrow = TRUE) + gm
+  sigma <- unname(apply(resid, 2, stats::sd))
+  flr <- max(sigma) * 1e-6
+  pmax(sigma, if (is.finite(flr) && flr > 0) flr else 1e-8)
+}
+
+# Resolve a score to (per-period scale vector, quantile score type).
+# "normalized" studentizes by period_scale() with a symmetric quantile;
+# "absolute"/"signed" use a constant scale with a symmetric/asymmetric quantile.
+conformal_scale <- function(object, score, n_periods) {
+  list(
+    sigma = if (score == "normalized") period_scale(object) else rep(1, n_periods),
+    qtype = if (score == "signed") "signed" else "absolute"
+  )
+}
+
 # Per-period conformal band for a fitted sdid. Returns the interval for the
 # chosen `target` ("effect" = .resid, "counterfactual" = .fitted), a per-period
 # conformal p-value, and the A/B diagnostics; warns when the requested level is
@@ -74,16 +114,20 @@ conformal_pvalues <- function(resid, pre, score) {
 conformal_band <- function(object, conf.level, score, target) {
   p <- sdid_paths(object) # handles covariates; aborts on staggered
   resid <- p$treated - p$synthetic
-  pre <- resid[p$period == "pre"]
-  n <- length(pre)
+  is_pre <- p$period == "pre"
+  n <- sum(is_pre)
   if (n < 2) {
     cli::cli_abort("Conformal intervals need at least 2 pre-periods; this fit has {n}.")
   }
 
-  off <- conformal_offsets(pre, conf.level, score)
+  sc <- conformal_scale(object, score, length(resid))
+  sigma <- sc$sigma
+  scaled_pre <- resid[is_pre] / sigma[is_pre]
+
+  off <- conformal_offsets(scaled_pre, conf.level, sc$qtype)
   half <- (off$upper - off$lower) / 2
   loo <- vapply(seq_len(n), function(i) {
-    o <- conformal_offsets(pre[-i], conf.level, score)
+    o <- conformal_offsets(scaled_pre[-i], conf.level, sc$qtype)
     (o$upper - o$lower) / 2
   }, numeric(1))
   loo_sensitivity <- if (half > 0) max(abs(loo - half)) / half else NA_real_
@@ -104,18 +148,22 @@ conformal_band <- function(object, conf.level, score, target) {
     ))
   }
 
+  # Offsets are in scale units; widen per period by sigma_t (constant for the
+  # non-normalized scores, since sigma == 1 there).
+  lower_t <- off$lower * sigma
+  upper_t <- off$upper * sigma
   if (target == "effect") {
-    lower <- resid + off$lower
-    upper <- resid + off$upper
+    lower <- resid + lower_t
+    upper <- resid + upper_t
   } else {
-    lower <- p$synthetic - off$upper
-    upper <- p$synthetic - off$lower
+    lower <- p$synthetic - upper_t
+    upper <- p$synthetic - lower_t
   }
 
   list(
     time = p$time, period = p$period,
     lower = lower, upper = upper,
-    p.value = conformal_pvalues(resid, pre, score),
+    p.value = conformal_pvalues(resid / sigma, scaled_pre, sc$qtype),
     info = list(
       method = "conformal", score = score, target = target,
       level_requested = off$level_requested, level_achieved = off$level_achieved,
@@ -137,8 +185,8 @@ conformal_band <- function(object, conf.level, score, target) {
 #'
 #' @param object A `sdid` fit (single-block; covariates allowed).
 #' @param conf.level Nominal confidence level to check.
-#' @param score Conformity score, `"absolute"` or `"signed"`, matching the
-#'   intervals you intend to report.
+#' @param score Conformity score to check, `"normalized"` (default), `"absolute"`,
+#'   or `"signed"`, matching the intervals you intend to report.
 #' @return A tibble with one row per pre-period (`time`, `residual`, `covered`),
 #'   carrying attributes `nominal`, `empirical`, and `n`. Also emitted via
 #'   [cli::cli_warn()] when empirical coverage departs from nominal by more than
@@ -148,19 +196,24 @@ conformal_band <- function(object, conf.level, score, target) {
 #' @seealso [augment.sdid()]
 #' @export
 conformal_diagnostics <- function(object, conf.level = 0.95,
-                                  score = c("absolute", "signed")) {
+                                  score = c("normalized", "absolute", "signed")) {
   score <- rlang::arg_match(score)
   p <- sdid_paths(object)
   resid <- p$treated - p$synthetic
-  pre <- resid[p$period == "pre"]
+  is_pre <- p$period == "pre"
+  pre <- resid[is_pre]
   n <- length(pre)
   if (n < 3) {
     cli::cli_abort("Conformal calibration needs at least 3 pre-periods; this fit has {n}.")
   }
+  sc <- conformal_scale(object, score, length(resid))
+  sigma_pre <- sc$sigma[is_pre]
+  scaled <- pre / sigma_pre
 
   covered <- vapply(seq_len(n), function(i) {
-    off <- conformal_offsets(pre[-i], conf.level, score)
-    (pre[i] + off$lower) <= 0 && 0 <= (pre[i] + off$upper)
+    off <- conformal_offsets(scaled[-i], conf.level, sc$qtype)
+    (pre[i] + off$lower * sigma_pre[i]) <= 0 &&
+      0 <= (pre[i] + off$upper * sigma_pre[i])
   }, logical(1))
   empirical <- mean(covered)
 

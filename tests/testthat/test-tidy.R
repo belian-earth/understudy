@@ -120,6 +120,23 @@ test_that("augment(conf.int) defaults to conformal intervals", {
   expect_true(any(grepl("achievable", w)))
 })
 
+test_that("normalized conformal varies width by period; absolute is flat", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  an <- suppressWarnings(augment(e, conf.int = TRUE)) # default = normalized
+  expect_equal(attr(an, "conformal")$score, "normalized")
+  hw_n <- (an$.conf.high - an$.conf.low) / 2
+  expect_gt(stats::sd(hw_n), 0) # non-uniform width (fans where warranted)
+  # still symmetric about the point effect
+  expect_equal((an$.conf.low + an$.conf.high) / 2, an$.resid)
+
+  ab <- suppressWarnings(augment(e, conf.int = TRUE, score = "absolute"))
+  hw_a <- (ab$.conf.high - ab$.conf.low) / 2
+  expect_equal(stats::sd(hw_a), 0) # constant width
+})
+
 test_that("conformal_diagnostics reports in-time placebo coverage", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi

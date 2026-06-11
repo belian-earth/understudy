@@ -7,7 +7,7 @@
 conformal_diagnostics(
   object,
   conf.level = 0.95,
-  score = c("absolute", "signed")
+  score = c("normalized", "absolute", "signed")
 )
 }
 \arguments{
@@ -15,8 +15,8 @@ conformal_diagnostics(
 
 \item{conf.level}{Nominal confidence level to check.}
 
-\item{score}{Conformity score, \code{"absolute"} or \code{"signed"}, matching the
-intervals you intend to report.}
+\item{score}{Conformity score to check, \code{"normalized"} (default), \code{"absolute"},
+or \code{"signed"}, matching the intervals you intend to report.}
 }
 \value{
 A tibble with one row per pre-period (\code{time}, \code{residual}, \code{covered}),
