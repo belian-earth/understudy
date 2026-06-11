@@ -3,24 +3,28 @@
 
 cg <- readRDS(test_path("fixtures", "covariate_golden.rds"))
 
-test_that("projected is the default and matches a manual controls-only projection", {
+test_that("projected is the default and matches a manual W=0 TWFE projection", {
   e <- sdid(cg$Y, cg$N0, cg$T0, X = cg$X) # default = projected
   expect_equal(attr(e, "opts")$cov_method, "projected")
 
-  # Manual: two-way-FE OLS of outcome on covariates among control units.
-  ctrl <- seq_len(cg$N0)
-  nt <- ncol(cg$Y)
-  dm <- function(M) M - rowMeans(M) - rep(colMeans(M), each = nrow(M)) + mean(M)
-  yd <- as.vector(dm(cg$Y[ctrl, ]))
-  xd <- vapply(seq_len(dim(cg$X)[3]), function(k) {
-    as.vector(dm(matrix(cg$X[ctrl, , k], length(ctrl), nt)))
-  }, numeric(length(yd)))
-  beta_manual <- as.numeric(qr.solve(xd, yd))
-  expect_equal(unname(attr(e, "weights")$beta), beta_manual, tolerance = 1e-10)
+  # Manual: TWFE OLS of outcome on covariates over the not-yet-treated cells
+  # (controls in every period plus treated units' pre-periods), via lm().
+  unit <- as.vector(row(cg$Y))
+  time <- as.vector(col(cg$Y))
+  w0 <- !((unit > cg$N0) & (time > cg$T0))
+  d <- data.frame(
+    y = as.vector(cg$Y)[w0],
+    x1 = as.vector(cg$X[, , 1])[w0], x2 = as.vector(cg$X[, , 2])[w0],
+    u = factor(unit[w0]), t = factor(time[w0])
+  )
+  beta_manual <- unname(stats::coef(stats::lm(y ~ x1 + x2 + u + t, d))[c("x1", "x2")])
+  expect_equal(unname(attr(e, "weights")$beta), beta_manual, tolerance = 1e-8)
 
-  # The estimate equals plain SDID on the residualised outcome.
+  # The estimate equals plain SDID on the residualised outcome (using the fit's
+  # own beta, so this is robust to how beta is computed).
+  beta <- attr(e, "weights")$beta
   Yadj <- cg$Y
-  for (k in seq_len(dim(cg$X)[3])) Yadj <- Yadj - beta_manual[k] * cg$X[, , k]
+  for (k in seq_len(dim(cg$X)[3])) Yadj <- Yadj - beta[k] * cg$X[, , k]
   e_plain <- sdid(Yadj, cg$N0, cg$T0)
   expect_equal(as.numeric(e), as.numeric(e_plain), tolerance = 1e-10)
 })

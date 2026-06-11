@@ -46,16 +46,17 @@ sdid_fit <- function(Y, N0, T0,
     cli::cli_abort("{.arg cluster} must have one entry per unit (length {nrow(Y)}).")
   }
 
-  # Projected covariates (Kranz 2022, the Stata sdid default): estimate beta from
-  # a controls-only two-way-FE regression, residualise, and run plain SDID on the
-  # adjusted outcome. The optimized method (Arkhangelsky et al.) instead solves
-  # beta jointly inside the covariate solver. `Yw` is the working outcome.
+  # Projected covariates (Kranz 2022; the "projected" option in Stata sdid):
+  # estimate beta from a two-way-FE regression over the not-yet-treated cells,
+  # residualise, and run plain SDID on the adjusted outcome. The optimized method
+  # (Arkhangelsky et al.; Stata's default) instead solves beta jointly inside the
+  # covariate solver. `Yw` is the working outcome.
   ncov <- dim(X)[3]
   projected <- ncov > 0 && cov_method == "projected"
   beta_proj <- NULL
   Yw <- Y
   if (projected) {
-    beta_proj <- project_beta(Y, X, N0)
+    beta_proj <- project_beta(Y, X, N0, T0)
     for (k in seq_len(ncov)) Yw <- Yw - beta_proj[k] * X[, , k]
     if (missing(noise.level)) {
       noise.level <- stats::sd(apply(Yw[1:N0, 1:T0, drop = FALSE], 1, diff))
@@ -139,22 +140,21 @@ attach_inference <- function(object, se, replications) {
 
 # --- internal helpers -------------------------------------------------------
 
-# Projected-covariate coefficients (Kranz 2022): OLS of the outcome on the
-# covariates among control units after two-way (unit + time) demeaning, so beta
+# Projected-covariate coefficients (Kranz 2022): a two-way fixed-effects OLS of
+# the outcome on the covariates over the not-yet-treated cells (W_it = 0, i.e.
+# controls in every period plus treated units in their pre-periods), so beta
 # reflects the covariate-outcome relationship uncontaminated by the treatment
 # effect or the weight optimisation. Returns a length-`ncov` vector.
-project_beta <- function(Y, X, N0) {
-  ctrl <- seq_len(N0)
+project_beta <- function(Y, X, N0, T0) {
   ncov <- dim(X)[3]
-  nt <- dim(X)[2]
-  demean2 <- function(M) {
-    M - rowMeans(M) - rep(colMeans(M), each = nrow(M)) + mean(M)
-  }
-  yd <- as.vector(demean2(Y[ctrl, , drop = FALSE]))
-  xd <- vapply(seq_len(ncov), function(k) {
-    as.vector(demean2(matrix(X[ctrl, , k], length(ctrl), nt)))
-  }, numeric(length(yd)))
-  drop(qr.solve(xd, yd))
+  unit <- as.vector(row(Y))
+  time <- as.vector(col(Y))
+  # Exposed cells are treated units (row > N0) in post periods (col > T0).
+  w0 <- !((unit > N0) & (time > T0))
+  yv <- as.vector(Y)[w0]
+  xv <- vapply(seq_len(ncov), function(k) as.vector(X[, , k])[w0], numeric(sum(w0)))
+  design <- cbind(xv, stats::model.matrix(~ factor(unit[w0]) + factor(time[w0])))
+  unname(stats::lm.fit(design, yv)$coefficients[seq_len(ncov)])
 }
 
 new_sdid <- function(estimate, estimator, weights, setup, opts, call = NULL) {

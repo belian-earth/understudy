@@ -71,12 +71,14 @@ method automatically, or a method name (\code{"bootstrap"}, \code{"jackknife"},
 \code{"placebo"}). Uses the current RNG; set \code{\link[=set.seed]{set.seed()}} for reproducibility.}
 
 \item{cov_method}{How covariates are adjusted for (when \code{covariates}/\code{X} are
-given): \code{"projected"} (default; Kranz 2022, the Stata \code{sdid} default)
-estimates the covariate coefficients from a controls-only regression and
-residualises before fitting, while \code{"optimized"} (Arkhangelsky et al. 2021,
-matching the R \code{synthdid} package) solves them jointly inside the covariate
-solver. Projected is more robust and keeps conformal inference valid with
-covariates.}
+given). \code{"projected"} (this package's default; Kranz 2022, the \code{"projected"}
+option in Stata \code{sdid}) estimates the covariate coefficients from a two-way
+fixed-effects regression over the not-yet-treated observations and
+residualises before fitting. \code{"optimized"} (Arkhangelsky et al. 2021,
+matching the R \code{synthdid} package and the Stata \code{sdid} default) solves them
+jointly inside the covariate solver. We default to projected because it is
+more robust to high-variance covariates and keeps conformal inference valid
+with covariates; use optimized for parity with R \code{synthdid}.}
 
 \item{N0, T0}{Matrix method: number of control units and pre-treatment periods.}
 

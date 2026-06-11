@@ -31,12 +31,14 @@
 #'   method automatically, or a method name (`"bootstrap"`, `"jackknife"`,
 #'   `"placebo"`). Uses the current RNG; set [set.seed()] for reproducibility.
 #' @param cov_method How covariates are adjusted for (when `covariates`/`X` are
-#'   given): `"projected"` (default; Kranz 2022, the Stata `sdid` default)
-#'   estimates the covariate coefficients from a controls-only regression and
-#'   residualises before fitting, while `"optimized"` (Arkhangelsky et al. 2021,
-#'   matching the R `synthdid` package) solves them jointly inside the covariate
-#'   solver. Projected is more robust and keeps conformal inference valid with
-#'   covariates.
+#'   given). `"projected"` (this package's default; Kranz 2022, the `"projected"`
+#'   option in Stata `sdid`) estimates the covariate coefficients from a two-way
+#'   fixed-effects regression over the not-yet-treated observations and
+#'   residualises before fitting. `"optimized"` (Arkhangelsky et al. 2021,
+#'   matching the R `synthdid` package and the Stata `sdid` default) solves them
+#'   jointly inside the covariate solver. We default to projected because it is
+#'   more robust to high-variance covariates and keeps conformal inference valid
+#'   with covariates; use optimized for parity with R `synthdid`.
 #' @param ... Advanced solver controls passed on (e.g. `zeta.omega`, `max.iter`,
 #'   `weights`); these override the `method` preset.
 #'
