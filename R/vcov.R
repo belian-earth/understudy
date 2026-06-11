@@ -229,12 +229,18 @@ refit_batch <- function(object, index, n0, fixed.weights) {
   update.lambda <- if (fixed.weights) FALSE else isTRUE(opts$update.lambda)
   update.omega <- if (fixed.weights) FALSE else isTRUE(opts$update.omega)
 
+  # Projected covariates: residualise once with the fitted beta (held fixed) and
+  # refit plain SDID on the adjusted outcome, matching the point estimate.
+  projected <- dim(setup$X)[3] > 0 && isTRUE(opts$cov_method == "projected")
   Y <- setup$Y
+  if (projected) {
+    for (k in seq_len(dim(setup$X)[3])) Y <- Y - weights$beta[k] * setup$X[, , k]
+  }
   storage.mode(Y) <- "double"
   idx <- lapply(index, function(v) as.integer(v - 1L))
 
-  if (dim(setup$X)[3] > 0) {
-    # Covariate path: lambda/omega may be fixed (jackknife) but beta is re-solved.
+  if (dim(setup$X)[3] > 0 && !projected) {
+    # Optimized covariate path: lambda/omega may be fixed but beta is re-solved.
     X <- setup$X
     storage.mode(X) <- "double"
     vcov_estimates_cov_rs(

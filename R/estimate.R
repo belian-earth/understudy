@@ -17,7 +17,9 @@ sdid_fit <- function(Y, N0, T0,
                      sparsify = sparsify_function,
                      max.iter.pre.sparsify = 100,
                      se = NULL, se.replications = 200,
-                     cluster = NULL, estimator = "sdid", call = NULL) {
+                     cluster = NULL, cov_method = c("projected", "optimized"),
+                     estimator = "sdid", call = NULL) {
+  cov_method <- rlang::arg_match(cov_method)
   if (!is.matrix(Y)) {
     cli::cli_abort("{.arg Y} must be a matrix.")
   }
@@ -44,16 +46,32 @@ sdid_fit <- function(Y, N0, T0,
     cli::cli_abort("{.arg cluster} must have one entry per unit (length {nrow(Y)}).")
   }
 
+  # Projected covariates (Kranz 2022, the Stata sdid default): estimate beta from
+  # a controls-only two-way-FE regression, residualise, and run plain SDID on the
+  # adjusted outcome. The optimized method (Arkhangelsky et al.) instead solves
+  # beta jointly inside the covariate solver. `Yw` is the working outcome.
+  ncov <- dim(X)[3]
+  projected <- ncov > 0 && cov_method == "projected"
+  beta_proj <- NULL
+  Yw <- Y
+  if (projected) {
+    beta_proj <- project_beta(Y, X, N0)
+    for (k in seq_len(ncov)) Yw <- Yw - beta_proj[k] * X[, , k]
+    if (missing(noise.level)) {
+      noise.level <- stats::sd(apply(Yw[1:N0, 1:T0, drop = FALSE], 1, diff))
+    }
+  }
+
   lambda.warm <- if (is.null(weights$lambda)) numeric(0) else as.double(weights$lambda)
   omega.warm <- if (is.null(weights$omega)) numeric(0) else as.double(weights$omega)
 
-  if (dim(X)[3] == 0) {
+  if (ncov == 0 || projected) {
     use.sparsify <- !is.null(sparsify)
     if (is.null(sparsify)) {
       max.iter.pre.sparsify <- max.iter
     }
     fit <- sdid_estimate_rs(
-      Y, as.integer(N0), as.integer(T0),
+      Yw, as.integer(N0), as.integer(T0),
       zeta.lambda, zeta.omega, lambda.intercept, omega.intercept,
       update.lambda, update.omega, min.decrease,
       as.integer(max.iter), as.integer(max.iter.pre.sparsify), use.sparsify,
@@ -62,7 +80,7 @@ sdid_fit <- function(Y, N0, T0,
     out.weights <- list(
       lambda = fit$lambda,
       omega = fit$omega,
-      beta = numeric(0),
+      beta = if (projected) beta_proj else numeric(0),
       lambda.vals = if (length(fit$lambda_vals)) fit$lambda_vals else NULL,
       omega.vals = if (length(fit$omega_vals)) fit$omega_vals else NULL
     )
@@ -89,7 +107,8 @@ sdid_fit <- function(Y, N0, T0,
     opts = list(zeta.omega = zeta.omega, zeta.lambda = zeta.lambda,
                 omega.intercept = omega.intercept, lambda.intercept = lambda.intercept,
                 update.omega = update.omega, update.lambda = update.lambda,
-                min.decrease = min.decrease, max.iter = max.iter),
+                min.decrease = min.decrease, max.iter = max.iter,
+                cov_method = cov_method),
     call = call
   )
   if (!isFALSE(se) && !is.null(se)) {
@@ -119,6 +138,24 @@ attach_inference <- function(object, se, replications) {
 }
 
 # --- internal helpers -------------------------------------------------------
+
+# Projected-covariate coefficients (Kranz 2022): OLS of the outcome on the
+# covariates among control units after two-way (unit + time) demeaning, so beta
+# reflects the covariate-outcome relationship uncontaminated by the treatment
+# effect or the weight optimisation. Returns a length-`ncov` vector.
+project_beta <- function(Y, X, N0) {
+  ctrl <- seq_len(N0)
+  ncov <- dim(X)[3]
+  nt <- dim(X)[2]
+  demean2 <- function(M) {
+    M - rowMeans(M) - rep(colMeans(M), each = nrow(M)) + mean(M)
+  }
+  yd <- as.vector(demean2(Y[ctrl, , drop = FALSE]))
+  xd <- vapply(seq_len(ncov), function(k) {
+    as.vector(demean2(matrix(X[ctrl, , k], length(ctrl), nt)))
+  }, numeric(length(yd)))
+  drop(qr.solve(xd, yd))
+}
 
 new_sdid <- function(estimate, estimator, weights, setup, opts, call = NULL) {
   class(estimate) <- "sdid"

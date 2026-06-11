@@ -20,10 +20,17 @@ sdid(data, ...)
   cluster = NULL,
   method = c("sdid", "sc", "did"),
   se = NULL,
+  cov_method = c("projected", "optimized"),
   ...
 )
 
-\method{sdid}{sdid_panel}(data, method = c("sdid", "sc", "did"), se = NULL, ...)
+\method{sdid}{sdid_panel}(
+  data,
+  method = c("sdid", "sc", "did"),
+  se = NULL,
+  cov_method = c("projected", "optimized"),
+  ...
+)
 
 \method{sdid}{matrix}(
   data,
@@ -33,6 +40,7 @@ sdid(data, ...)
   cluster = NULL,
   method = c("sdid", "sc", "did"),
   se = NULL,
+  cov_method = c("projected", "optimized"),
   ...
 )
 
@@ -61,6 +69,14 @@ control), or \code{"did"} (difference-in-differences).}
 \item{se}{Optionally attach a standard error at fit time: \code{TRUE} to choose the
 method automatically, or a method name (\code{"bootstrap"}, \code{"jackknife"},
 \code{"placebo"}). Uses the current RNG; set \code{\link[=set.seed]{set.seed()}} for reproducibility.}
+
+\item{cov_method}{How covariates are adjusted for (when \code{covariates}/\code{X} are
+given): \code{"projected"} (default; Kranz 2022, the Stata \code{sdid} default)
+estimates the covariate coefficients from a controls-only regression and
+residualises before fitting, while \code{"optimized"} (Arkhangelsky et al. 2021,
+matching the R \code{synthdid} package) solves them jointly inside the covariate
+solver. Projected is more robust and keeps conformal inference valid with
+covariates.}
 
 \item{N0, T0}{Matrix method: number of control units and pre-treatment periods.}
 

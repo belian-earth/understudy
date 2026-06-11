@@ -30,6 +30,13 @@
 #' @param se Optionally attach a standard error at fit time: `TRUE` to choose the
 #'   method automatically, or a method name (`"bootstrap"`, `"jackknife"`,
 #'   `"placebo"`). Uses the current RNG; set [set.seed()] for reproducibility.
+#' @param cov_method How covariates are adjusted for (when `covariates`/`X` are
+#'   given): `"projected"` (default; Kranz 2022, the Stata `sdid` default)
+#'   estimates the covariate coefficients from a controls-only regression and
+#'   residualises before fitting, while `"optimized"` (Arkhangelsky et al. 2021,
+#'   matching the R `synthdid` package) solves them jointly inside the covariate
+#'   solver. Projected is more robust and keeps conformal inference valid with
+#'   covariates.
 #' @param ... Advanced solver controls passed on (e.g. `zeta.omega`, `max.iter`,
 #'   `weights`); these override the `method` preset.
 #'
@@ -56,8 +63,10 @@ sdid <- function(data, ...) {
 #' @export
 sdid.data.frame <- function(data, outcome = 3, unit = 1, time = 2, treatment = 4,
                             covariates = NULL, cluster = NULL,
-                            method = c("sdid", "sc", "did"), se = NULL, ...) {
+                            method = c("sdid", "sc", "did"), se = NULL,
+                            cov_method = c("projected", "optimized"), ...) {
   method <- rlang::arg_match(method)
+  cov_method <- rlang::arg_match(cov_method)
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
   panel <- panel_matrices(
@@ -65,29 +74,34 @@ sdid.data.frame <- function(data, outcome = 3, unit = 1, time = 2, treatment = 4
     unit = {{ unit }}, time = {{ time }}, outcome = {{ outcome }},
     treatment = {{ treatment }}, covariates = {{ covariates }}, cluster = {{ cluster }}
   )
-  fit_panel(panel, method, se, cl, ...)
+  fit_panel(panel, method, se, cl, cov_method = cov_method, ...)
 }
 
 #' @rdname sdid
 #' @export
-sdid.sdid_panel <- function(data, method = c("sdid", "sc", "did"), se = NULL, ...) {
+sdid.sdid_panel <- function(data, method = c("sdid", "sc", "did"), se = NULL,
+                            cov_method = c("projected", "optimized"), ...) {
   method <- rlang::arg_match(method)
+  cov_method <- rlang::arg_match(cov_method)
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
-  fit_panel(data, method, se, cl, ...)
+  fit_panel(data, method, se, cl, cov_method = cov_method, ...)
 }
 
 #' @rdname sdid
 #' @export
 sdid.matrix <- function(data, N0, T0, X = NULL, cluster = NULL,
-                        method = c("sdid", "sc", "did"), se = NULL, ...) {
+                        method = c("sdid", "sc", "did"), se = NULL,
+                        cov_method = c("projected", "optimized"), ...) {
   method <- rlang::arg_match(method)
+  cov_method <- rlang::arg_match(cov_method)
   if (is.null(X)) {
     X <- array(dim = c(dim(data), 0))
   }
   cl <- match.call()
   cl[[1L]] <- quote(sdid)
-  run_sdid(data, N0, T0, X, method, se, cl, cluster = cluster, ...)
+  run_sdid(data, N0, T0, X, method, se, cl, cluster = cluster,
+           cov_method = cov_method, ...)
 }
 
 #' @rdname sdid
