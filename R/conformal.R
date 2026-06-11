@@ -236,3 +236,140 @@ conformal_diagnostics <- function(object, conf.level = 0.95,
   attr(out, "n") <- n
   out
 }
+
+#' Whole-path conformal test for a synthdid effect
+#'
+#' A joint, serial-correlation-robust test of the null of no post-period effect,
+#' and a confidence interval for the average post-period effect, by moving-block
+#' permutation (Chernozhukov, Wuthrich & Zhu 2021). The per-period intervals from
+#' [augment.sdid()] are pointwise and so carry a multiplicity problem across
+#' periods; this gives a single p-value for "is there any effect" instead.
+#'
+#' The statistic is the mean squared (studentized, when `score = "normalized"`)
+#' residual over the length-`block` window at the treatment onset. The reference
+#' distribution comes from evaluating it under every cyclic shift of the residual
+#' series, which preserves local serial dependence and resolves the p-value to
+#' `1/T` (T periods). The average-effect interval inverts the same test over a
+#' constant post-period shift; with `score = "normalized"` the average is
+#' precision-weighted by the per-period scale.
+#'
+#' @param object A `sdid` fit (single-block; covariates allowed).
+#' @param level Confidence level for the average-effect interval.
+#' @param score `"normalized"` (default, studentized) or `"absolute"`.
+#' @param block Block length; defaults to the number of post-treatment periods.
+#' @return A list of class `conformal_test` with `p.value` (no-effect null),
+#'   `estimate` (average post-period effect, `NA` if `block` differs from the
+#'   post length), `conf.low`/`conf.high`, the `level`, the `block` length, and
+#'   `n_perm` (the number of cyclic shifts).
+#' @references Chernozhukov, Wuthrich, Zhu (2021). "An Exact and Robust Conformal
+#'   Inference Method for Counterfactual and Synthetic Controls." JASA.
+#' @seealso [augment.sdid()], [conformal_diagnostics()]
+#' @export
+conformal_test <- function(object, level = 0.95,
+                           score = c("normalized", "absolute"), block = NULL) {
+  score <- rlang::arg_match(score)
+  p <- sdid_paths(object)
+  resid <- p$treated - p$synthetic
+  is_pre <- p$period == "pre"
+  t0 <- sum(is_pre)
+  t1 <- sum(!is_pre)
+  L <- if (is.null(block)) t1 else as.integer(block)
+  if (L < 1) {
+    cli::cli_abort("{.arg block} must be a positive integer.")
+  }
+  if (t0 < L) {
+    cli::cli_abort(c(
+      "The moving-block test needs at least {L} pre-period{?s} (the block length); this fit has {t0}.",
+      "i" = "Lower {.arg block} or use a design with more pre-periods."
+    ))
+  }
+
+  nt <- length(resid)
+  sc <- conformal_scale(object, score, nt)
+  sigma <- sc$sigma
+  post <- which(!is_pre)
+
+  # Moving-block reference by cyclic shifts of the residual series (CWZ 2021):
+  # the statistic is the mean squared studentized residual over the length-L
+  # block at the treatment onset, evaluated under every cyclic position. This
+  # respects serial dependence and gives `nt` reference values (so the p-value
+  # resolves to 1/nt rather than to the far coarser pre-window count).
+  block_stats <- function(a) {
+    u <- resid
+    u[post] <- u[post] - a
+    u <- u / sigma
+    uu <- c(u, u)
+    vapply(seq_len(nt), function(s) mean(uu[s:(s + L - 1)]^2), numeric(1))
+  }
+  # The observed block starts at the first post period (onset).
+  onset <- t0 + 1L
+  pval_at <- function(a) {
+    s <- block_stats(a)
+    mean(s >= s[onset])
+  }
+  p.value <- pval_at(0)
+
+  conf.low <- NA_real_
+  conf.high <- NA_real_
+  estimate <- NA_real_
+  if (L == t1) {
+    # Average post-period effect (precision-weighted minimiser of the onset
+    # block statistic) and its interval, by inverting the same test over a
+    # constant post-period shift.
+    wt <- 1 / sigma[post]^2
+    estimate <- sum(resid[post] * wt) / sum(wt)
+    alpha <- 1 - level
+    spread <- stats::sd(resid) + abs(estimate)
+    repeat {
+      grid <- estimate + seq(-1, 1, length.out = 401) * (8 * spread)
+      keep <- grid[vapply(grid, pval_at, numeric(1)) > alpha]
+      if (!length(keep)) break
+      if (min(keep) > grid[1] && max(keep) < grid[length(grid)]) {
+        conf.low <- min(keep)
+        conf.high <- max(keep)
+        break
+      }
+      spread <- spread * 2 # widen until the accepted region is interior
+    }
+  }
+
+  structure(
+    list(
+      p.value = p.value, estimate = estimate,
+      conf.low = conf.low, conf.high = conf.high,
+      level = level, block = L, n_perm = nt, score = score
+    ),
+    class = "conformal_test"
+  )
+}
+
+#' @rdname conformal_test
+#' @param x A `conformal_test`.
+#' @param digits Significant digits for printing.
+#' @param ... Ignored.
+#' @method print conformal_test
+#' @export
+print.conformal_test <- function(x, digits = 3, ...) {
+  items <- c(
+    "H0 (no effect)" = "p = {format(x$p.value, digits = digits)} \\
+                        ({x$score}, block {x$block}, {x$n_perm} shift{?s})"
+  )
+  if (!is.na(x$estimate)) {
+    ci <- if (is.na(x$conf.low)) {
+      "empty (effect exceeds the null at every constant level)"
+    } else {
+      sprintf("[%s, %s]", format(x$conf.low, digits = digits),
+              format(x$conf.high, digits = digits))
+    }
+    items["Avg. post effect"] <- paste0(
+      "{format(x$estimate, digits = digits)} ({round(100 * x$level)}% CI ", ci, ")"
+    )
+  }
+  lines <- cli::cli_fmt({
+    cli::cli_rule(left = "{.strong Conformal whole-path test}")
+    cli::cli_dl(items)
+  })
+  cat(lines, sep = "\n")
+  cat("\n")
+  invisible(x)
+}

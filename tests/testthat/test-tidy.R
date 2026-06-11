@@ -137,6 +137,24 @@ test_that("normalized conformal varies width by period; absolute is flat", {
   expect_equal(stats::sd(hw_a), 0) # constant width
 })
 
+test_that("conformal_test gives a joint p-value and average-effect interval", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  ct <- suppressWarnings(conformal_test(e))
+  expect_s3_class(ct, "conformal_test")
+  expect_true(ct$p.value > 0 && ct$p.value <= 1)
+  expect_equal(ct$block, ncol(m$Y) - m$T0) # default block = post length
+  if (!is.na(ct$conf.low)) {
+    expect_true(ct$conf.low <= ct$estimate && ct$estimate <= ct$conf.high)
+  }
+  expect_output(print(ct), "whole-path")
+
+  # block longer than the pre-period is an error
+  expect_error(conformal_test(e, block = m$T0 + 1), "block")
+})
+
 test_that("conformal_diagnostics reports in-time placebo coverage", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi

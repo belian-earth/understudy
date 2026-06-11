@@ -1,8 +1,9 @@
 # Inference with sdid ---------------------------------------------------------
 # Draft for vignette("inference"). Standard errors, confidence intervals, the
 # tidy workflow, and parallelism.
-sdid_threads(18)
 library(understudy)
+library(ggplot2)
+sdid_threads(18)
 
 # A panel with several treated units so every SE method is defined.
 set.seed(42)
@@ -45,14 +46,20 @@ tidy(est_se)
 # --- Per-period uncertainty on the counterfactual -----------------------------
 # augment(conf.int = TRUE) defaults to CONFORMAL intervals (Chernozhukov,
 # Wuthrich & Zhu 2021): valid for a single treated unit, covariate-friendly, and
-# calibrated to the pre-period fit. It adds .conf.low / .conf.high and a
-# per-period .p.value for the null of no effect.
-augment(est, conf.int = TRUE) # effect band on .resid, with .p.value
-augment(est, conf.int = TRUE, score = "signed") # allow asymmetry
+# calibrated to the pre-period fit. The default "normalized" score studentizes by
+# a per-period scale so the band widens where the data warrant it. It adds
+# .conf.low / .conf.high and a per-period .p.value for the null of no effect.
+augment(est, conf.int = TRUE) # normalized effect band on .resid, with .p.value
+augment(est, conf.int = TRUE, score = "signed") # asymmetric, constant width
 augment(est, conf.int = TRUE, target = "counterfactual") # band on .fitted
 
 # Check calibration before trusting the bands (in-time placebo coverage).
 conformal_diagnostics(est)
+
+# Per-period bands are pointwise (multiplicity across periods). For one joint
+# statement, conformal_test() gives a serial-correlation-robust whole-path
+# p-value (moving-block) plus a conformal interval for the average post effect.
+conformal_test(est)
 
 # The resampling methods (bootstrap/jackknife/placebo) give per-period .se
 # instead; use them for many-treated / event-study designs.
