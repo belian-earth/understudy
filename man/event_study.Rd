@@ -5,7 +5,13 @@
 \alias{plot.event_study}
 \title{Event-study (dynamic) treatment effects}
 \usage{
-event_study(object, balanced = FALSE)
+event_study(
+  object,
+  balanced = FALSE,
+  conf.int = FALSE,
+  conf.level = 0.95,
+  score = c("absolute", "signed")
+)
 
 \method{plot}{event_study}(x, ...)
 }
@@ -14,13 +20,20 @@ event_study(object, balanced = FALSE)
 
 \item{balanced}{Logical; keep only event times observed by every cohort.}
 
+\item{conf.int}{Logical; add conformal \code{.conf.low}, \code{.conf.high}, \code{.p.value}.}
+
+\item{conf.level}{Confidence level for the bands.}
+
+\item{score}{Conformity score, \code{"absolute"} (default) or \code{"signed"}.}
+
 \item{x}{An \code{event_study}.}
 
 \item{...}{Passed to the underlying plot call.}
 }
 \value{
 A tibble of class \code{event_study} with \code{event_time}, \code{estimate}
-(the dynamic effect \code{ATT(e)}), \code{n_cohorts}, and \code{n_treated}.
+(the dynamic effect \code{ATT(e)}), \code{n_cohorts}, \code{n_treated}, and, when
+\code{conf.int = TRUE}, \code{.conf.low}, \code{.conf.high}, \code{.p.value}.
 }
 \description{
 Treatment effects by \emph{event time} (periods relative to each cohort's first
@@ -39,12 +52,26 @@ of treated units in the cohort. Because cohorts span different event-time
 ranges, the set of contributing cohorts changes across \code{e}; \code{n_cohorts} and
 \code{n_treated} record the composition at each point, and \code{balanced = TRUE}
 restricts to the event times that all cohorts observe.
+
+With \code{conf.int = TRUE}, conformal bands are added (Chernozhukov, Wuthrich &
+Zhu 2021): the pre-event estimates (\code{e < 0}, where the true effect is zero)
+are the reference distribution against which the post-event effects are
+tested, giving \code{.conf.low}, \code{.conf.high}, and a per-event \code{.p.value}. This is
+the credibility picture: pre-event intervals should straddle zero, and a
+post-event interval clear of zero is a detected effect. \code{score = "absolute"}
+gives symmetric bands, \code{"signed"} asymmetric ones. (For the studentized
+per-period band on a single-block fit, use \code{\link[=augment.sdid]{augment.sdid()}}; a per-event scale
+is not well defined once cohorts are pooled.)
 }
 \examples{
 e <- sdid(california_prop99, outcome = PacksPerCapita, unit = State,
           time = Year, treatment = treated)
 event_study(e)
 }
+\references{
+Chernozhukov, Wuthrich, Zhu (2021). "An Exact and Robust Conformal
+Inference Method for Counterfactual and Synthetic Controls." JASA.
+}
 \seealso{
-\code{\link[=sdid]{sdid()}}, \code{\link[=augment.sdid]{augment.sdid()}}
+\code{\link[=sdid]{sdid()}}, \code{\link[=augment.sdid]{augment.sdid()}}, \code{\link[=conformal_test]{conformal_test()}}
 }

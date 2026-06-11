@@ -40,3 +40,20 @@ test_that("event_study aggregates staggered cohorts by event time", {
   expect_true(all(esb$n_cohorts == 2L))
   expect_true(nrow(esb) <= nrow(es))
 })
+
+test_that("event_study conformal bands use the pre-event reference", {
+  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
+  m <- vg$multi
+  e <- sdid(m$Y, m$N0, m$T0)
+
+  es <- suppressWarnings(event_study(e, conf.int = TRUE))
+  expect_true(all(c(".conf.low", ".conf.high", ".p.value") %in% names(es)))
+  expect_true(all(es$.conf.low <= es$estimate + 1e-8 &
+    es$estimate - 1e-8 <= es$.conf.high))
+  expect_true(all(es$.p.value > 0 & es$.p.value <= 1))
+  expect_equal(attr(es, "conformal")$method, "conformal")
+
+  # signed bands need not be symmetric about the estimate
+  ess <- suppressWarnings(event_study(e, conf.int = TRUE, score = "signed"))
+  expect_true(all(ess$.conf.low <= ess$.conf.high))
+})
