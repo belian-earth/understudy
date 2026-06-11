@@ -66,7 +66,8 @@ sdid_paths <- function(object) {
 #' @param method Interval method: `"conformal"` (default), `"bootstrap"`,
 #'   `"jackknife"`, or `"placebo"`.
 #' @param score Conformal conformity score: `"normalized"` (default),
-#'   `"absolute"`, or `"signed"` (ignored by the resampling methods).
+#'   `"absolute"`, `"signed"`, or `"normalized-signed"` (ignored by the
+#'   resampling methods).
 #' @param replications Resampling replications (resampling methods only).
 #' @param ... Ignored.
 #' @return A numeric vector over time (named by period) when
@@ -81,7 +82,8 @@ NULL
 predict.sdid <- function(object, interval = c("none", "confidence"),
                          level = 0.95,
                          method = c("conformal", "bootstrap", "jackknife", "placebo"),
-                         score = c("normalized", "absolute", "signed"),
+                         score = c("normalized", "absolute", "signed",
+                                   "normalized-signed"),
                          replications = 200, ...) {
   interval <- rlang::arg_match(interval)
   p <- sdid_paths(object)

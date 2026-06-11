@@ -135,6 +135,13 @@ test_that("normalized conformal varies width by period; absolute is flat", {
   ab <- suppressWarnings(augment(e, conf.int = TRUE, score = "absolute"))
   hw_a <- (ab$.conf.high - ab$.conf.low) / 2
   expect_equal(stats::sd(hw_a), 0) # constant width
+
+  # normalized-signed: per-period width AND asymmetric tails
+  asn <- suppressWarnings(augment(e, conf.int = TRUE, score = "normalized-signed"))
+  hw_sn <- (asn$.conf.high - asn$.conf.low) / 2
+  expect_gt(stats::sd(hw_sn), 0) # fans
+  mid <- (asn$.conf.low + asn$.conf.high) / 2
+  expect_false(isTRUE(all.equal(mid, asn$.resid))) # not symmetric about .resid
 })
 
 test_that("conformal_test gives a joint p-value and average-effect interval", {

@@ -12,7 +12,7 @@
   interval = c("none", "confidence"),
   level = 0.95,
   method = c("conformal", "bootstrap", "jackknife", "placebo"),
-  score = c("normalized", "absolute", "signed"),
+  score = c("normalized", "absolute", "signed", "normalized-signed"),
   replications = 200,
   ...
 )
@@ -33,7 +33,8 @@
 \code{"jackknife"}, or \code{"placebo"}.}
 
 \item{score}{Conformal conformity score: \code{"normalized"} (default),
-\code{"absolute"}, or \code{"signed"} (ignored by the resampling methods).}
+\code{"absolute"}, \code{"signed"}, or \code{"normalized-signed"} (ignored by the
+resampling methods).}
 
 \item{replications}{Resampling replications (resampling methods only).}
 

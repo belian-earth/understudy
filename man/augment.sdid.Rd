@@ -9,7 +9,7 @@
   conf.int = FALSE,
   conf.level = 0.95,
   method = c("conformal", "bootstrap", "jackknife", "placebo"),
-  score = c("normalized", "absolute", "signed"),
+  score = c("normalized", "absolute", "signed", "normalized-signed"),
   replications = 200,
   target = c("effect", "counterfactual"),
   diagnostics = FALSE,
@@ -27,8 +27,9 @@
 \code{"jackknife"}, or \code{"placebo"}.}
 
 \item{score}{Conformal conformity score: \code{"normalized"} (default, per-period
-scaled width), \code{"absolute"} (symmetric constant width), or \code{"signed"}
-(asymmetric). Ignored by the resampling methods.}
+scaled width), \code{"absolute"} (symmetric constant width), \code{"signed"}
+(asymmetric), or \code{"normalized-signed"} (per-period scaled and asymmetric).
+Ignored by the resampling methods.}
 
 \item{replications}{Resampling replications (resampling methods only).}
 
@@ -57,12 +58,13 @@ With \code{conf.int = TRUE}, per-period uncertainty is added. The default
 \code{method = "conformal"} inverts a permutation test on the counterfactual
 residuals (Chernozhukov, Wuthrich & Zhu 2021): it is valid for a single
 treated unit, works with covariates, and adds \code{.conf.low}, \code{.conf.high}, and
-a per-period \code{.p.value} for the null of no effect. The \code{score} controls the
-shape: \code{"normalized"} (default) studentizes by a per-period scale so the band
-widens where the controls are genuinely harder to predict (and stays flat
-otherwise); \code{"absolute"} is symmetric constant-width; \code{"signed"} is
-asymmetric, honouring skew but needing more pre-periods. The resampling
-methods (\code{"bootstrap"},
+a per-period \code{.p.value} for the null of no effect. The \code{score} sets two
+independent axes: studentizing (a \code{"normalized"} prefix widens the band per
+period where the controls are harder to predict) and shape (a \code{"signed"}
+component gives asymmetric tails). So \code{"normalized"} (default), \code{"absolute"}
+(constant symmetric), \code{"signed"} (constant asymmetric), and
+\code{"normalized-signed"} (per-period asymmetric) span the combinations. The
+resampling methods (\code{"bootstrap"},
 \code{"jackknife"}, \code{"placebo"}) instead take the per-period standard deviation
 across resamples and add \code{.se}; these suit many-treated / event-study designs
 and are not available with covariates.

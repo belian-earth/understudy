@@ -97,13 +97,15 @@ period_scale <- function(object) {
   pmax(sigma, if (is.finite(flr) && flr > 0) flr else 1e-8)
 }
 
-# Resolve a score to (per-period scale vector, quantile score type).
-# "normalized" studentizes by period_scale() with a symmetric quantile;
-# "absolute"/"signed" use a constant scale with a symmetric/asymmetric quantile.
+# Resolve a score to (per-period scale vector, quantile score type). The score
+# names two independent axes: a "normalized" prefix studentizes by
+# period_scale() (else a constant scale), and a "signed" component uses the
+# asymmetric quantile (else the symmetric absolute quantile). So "normalized",
+# "absolute", "signed", and "normalized-signed" span the four combinations.
 conformal_scale <- function(object, score, n_periods) {
   list(
-    sigma = if (score == "normalized") period_scale(object) else rep(1, n_periods),
-    qtype = if (score == "signed") "signed" else "absolute"
+    sigma = if (grepl("normalized", score)) period_scale(object) else rep(1, n_periods),
+    qtype = if (grepl("signed", score)) "signed" else "absolute"
   )
 }
 
@@ -185,8 +187,9 @@ conformal_band <- function(object, conf.level, score, target) {
 #'
 #' @param object A `sdid` fit (single-block; covariates allowed).
 #' @param conf.level Nominal confidence level to check.
-#' @param score Conformity score to check, `"normalized"` (default), `"absolute"`,
-#'   or `"signed"`, matching the intervals you intend to report.
+#' @param score Conformity score to check, one of `"normalized"` (default),
+#'   `"absolute"`, `"signed"`, or `"normalized-signed"`, matching the intervals
+#'   you intend to report.
 #' @return A tibble with one row per pre-period (`time`, `residual`, `covered`),
 #'   carrying attributes `nominal`, `empirical`, and `n`. Also emitted via
 #'   [cli::cli_warn()] when empirical coverage departs from nominal by more than
@@ -196,7 +199,8 @@ conformal_band <- function(object, conf.level, score, target) {
 #' @seealso [augment.sdid()]
 #' @export
 conformal_diagnostics <- function(object, conf.level = 0.95,
-                                  score = c("normalized", "absolute", "signed")) {
+                                  score = c("normalized", "absolute", "signed",
+                                            "normalized-signed")) {
   score <- rlang::arg_match(score)
   p <- sdid_paths(object)
   resid <- p$treated - p$synthetic
