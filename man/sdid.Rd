@@ -78,7 +78,13 @@ residualises before fitting. \code{"optimized"} (Arkhangelsky et al. 2021,
 matching the R \code{synthdid} package and the Stata \code{sdid} default) solves them
 jointly inside the covariate solver. We default to projected because it is
 more robust to high-variance covariates and keeps conformal inference valid
-with covariates; use optimized for parity with R \code{synthdid}.}
+with covariates; use optimized for parity with R \code{synthdid}. Two caveats on
+the non-default optimized method: it can be sensitive to covariates on very
+different scales (standardise them, or prefer projected), and resampling
+standard errors re-estimate its coefficients each replication. For
+projected, resampling standard errors hold the coefficients fixed (treating
+the adjustment as known), which can be mildly anti-conservative in small
+panels; conformal intervals (see \code{\link[=augment.sdid]{augment.sdid()}}) avoid this entirely.}
 
 \item{N0, T0}{Matrix method: number of control units and pre-treatment periods.}
 
