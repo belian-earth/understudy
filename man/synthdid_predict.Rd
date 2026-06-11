@@ -11,9 +11,7 @@
   object,
   interval = c("none", "confidence"),
   level = 0.95,
-  method = c("conformal", "bootstrap", "jackknife", "placebo"),
   score = c("normalized", "absolute", "signed", "normalized-signed"),
-  replications = 200,
   ...
 )
 
@@ -29,14 +27,8 @@
 
 \item{level}{Confidence level for the interval.}
 
-\item{method}{Interval method: \code{"conformal"} (default), \code{"bootstrap"},
-\code{"jackknife"}, or \code{"placebo"}.}
-
 \item{score}{Conformal conformity score: \code{"normalized"} (default),
-\code{"absolute"}, \code{"signed"}, or \code{"normalized-signed"} (ignored by the
-resampling methods).}
-
-\item{replications}{Resampling replications (resampling methods only).}
+\code{"absolute"}, \code{"signed"}, or \code{"normalized-signed"}.}
 
 \item{...}{Ignored.}
 }

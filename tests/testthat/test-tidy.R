@@ -61,42 +61,15 @@ test_that("tidy / glance / augment follow broom conventions", {
   expect_named(a, c("time", "treated", ".fitted", ".resid", "period"))
 })
 
-test_that("augment(conf.int) resampling methods add per-period .se", {
+test_that("augment(conf.int) uses conformal intervals", {
   vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
   m <- vg$multi
   e <- sdid(m$Y, m$N0, m$T0)
 
-  a <- augment(e, conf.int = TRUE, method = "jackknife")
-  expect_true(all(c(".se", ".conf.low", ".conf.high") %in% names(a)))
-  expect_equal(nrow(a), ncol(m$Y))
-  expect_true(all(a$.se >= 0))
-  expect_true(all(a$.conf.low <= a$.resid + 1e-8 & a$.resid - 1e-8 <= a$.conf.high))
-
-  ac <- augment(e, conf.int = TRUE, method = "jackknife", target = "counterfactual")
-  expect_equal((ac$.conf.low + ac$.conf.high) / 2, ac$.fitted)
-
-  set.seed(7)
-  b1 <- augment(e, conf.int = TRUE, method = "bootstrap", replications = 100)$.se
-  set.seed(7)
-  b2 <- augment(e, conf.int = TRUE, method = "bootstrap", replications = 100)$.se
-  expect_identical(b1, b2)
-
-  # resampling methods are guarded against covariates
-  set.seed(1)
-  ecov <- sdid(m$Y, m$N0, m$T0,
-               X = array(stats::rnorm(prod(dim(m$Y))), c(dim(m$Y), 1)))
-  expect_error(augment(ecov, conf.int = TRUE, method = "bootstrap"), "covariate")
-})
-
-test_that("augment(conf.int) defaults to conformal intervals", {
-  vg <- readRDS(test_path("fixtures", "variance_golden.rds"))
-  m <- vg$multi
-  e <- sdid(m$Y, m$N0, m$T0)
-
-  a <- suppressWarnings(augment(e, conf.int = TRUE)) # default method = conformal
+  a <- suppressWarnings(augment(e, conf.int = TRUE)) # conformal, default score
   expect_true(all(c(".conf.low", ".conf.high", ".p.value") %in% names(a)))
   expect_false(".se" %in% names(a)) # conformal yields intervals, not an SE
-  # symmetric (absolute) band brackets the point effect
+  # normalized band is symmetric per period, so it brackets the point effect
   expect_true(all(a$.conf.low <= a$.resid + 1e-8 & a$.resid - 1e-8 <= a$.conf.high))
   expect_equal((a$.conf.low + a$.conf.high) / 2, a$.resid)
   expect_true(all(a$.p.value > 0 & a$.p.value <= 1))

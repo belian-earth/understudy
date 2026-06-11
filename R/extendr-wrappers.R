@@ -57,17 +57,4 @@ sdid_get_threads_rs <- function() .Call(wrap__sdid_get_threads_rs)
 #' @keywords internal
 vcov_estimates_rs <- function(y, t0, lambda_full, omega_full, index_batch, n0_batch, zeta_lambda, zeta_omega, lambda_intercept, omega_intercept, update_lambda, update_omega, min_decrease, max_iter, max_iter_pre, sparsify) .Call(wrap__vcov_estimates_rs, y, t0, lambda_full, omega_full, index_batch, n0_batch, zeta_lambda, zeta_omega, lambda_intercept, omega_intercept, update_lambda, update_omega, min_decrease, max_iter, max_iter_pre, sparsify)
 
-#' Refit a batch of resampled index sets and return the per-period treated and
-#' synthetic-control trajectories for each set (for pointwise uncertainty).
-#'
-#' Same resampling contract as [`vcov_estimates_rs`]. For each replication the
-#' solved weights are used to build the counterfactual exactly as `sdid_paths`
-#' does in R: the treated average path, and the omega-weighted control path
-#' shifted by the lambda-weighted pre-period DiD baseline. Returns two flat,
-#' replication-major vectors (each `reps * t`) plus `t`, reshaped to `reps x t`
-#' in R. No-covariate path only.
-#' @noRd
-#' @keywords internal
-vcov_paths_rs <- function(y, t0, lambda_full, omega_full, index_batch, n0_batch, zeta_lambda, zeta_omega, lambda_intercept, omega_intercept, update_lambda, update_omega, min_decrease, max_iter, max_iter_pre, sparsify) .Call(wrap__vcov_paths_rs, y, t0, lambda_full, omega_full, index_batch, n0_batch, zeta_lambda, zeta_omega, lambda_intercept, omega_intercept, update_lambda, update_omega, min_decrease, max_iter, max_iter_pre, sparsify)
-
 # nolint end

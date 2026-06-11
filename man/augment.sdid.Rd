@@ -8,9 +8,7 @@
   x,
   conf.int = FALSE,
   conf.level = 0.95,
-  method = c("conformal", "bootstrap", "jackknife", "placebo"),
   score = c("normalized", "absolute", "signed", "normalized-signed"),
-  replications = 200,
   target = c("effect", "counterfactual"),
   diagnostics = FALSE,
   ...
@@ -23,29 +21,23 @@
 
 \item{conf.level}{Confidence level for the interval.}
 
-\item{method}{Uncertainty method: \code{"conformal"} (default), \code{"bootstrap"},
-\code{"jackknife"}, or \code{"placebo"}.}
-
 \item{score}{Conformal conformity score: \code{"normalized"} (default, per-period
 scaled width), \code{"absolute"} (symmetric constant width), \code{"signed"}
-(asymmetric), or \code{"normalized-signed"} (per-period scaled and asymmetric).
-Ignored by the resampling methods.}
-
-\item{replications}{Resampling replications (resampling methods only).}
+(asymmetric), or \code{"normalized-signed"} (per-period scaled and asymmetric).}
 
 \item{target}{One of \code{"effect"} (interval on \code{.resid}) or \code{"counterfactual"}
 (interval on \code{.fitted}).}
 
-\item{diagnostics}{Logical; for \code{method = "conformal"}, also run
-\code{\link[=conformal_diagnostics]{conformal_diagnostics()}} and attach it as the \code{"calibration"} attribute.}
+\item{diagnostics}{Logical; also run \code{\link[=conformal_diagnostics]{conformal_diagnostics()}} and attach it
+as the \code{"calibration"} attribute.}
 
 \item{...}{Ignored.}
 }
 \value{
 A tibble with \code{time}, \code{treated}, \code{.fitted}, \code{.resid}, \code{period}
-(\code{"pre"}/\code{"post"}), and, when \code{conf.int = TRUE}, \code{.conf.low}/\code{.conf.high}
-plus \code{.p.value} (conformal) or \code{.se} (resampling). Conformal results carry a
-\code{"conformal"} attribute (achieved level, support, calibration sensitivity).
+(\code{"pre"}/\code{"post"}), and, when \code{conf.int = TRUE}, \code{.conf.low}, \code{.conf.high},
+and \code{.p.value}, plus a \code{"conformal"} attribute (achieved level, support,
+calibration sensitivity).
 }
 \description{
 Composes \code{\link[=predict.sdid]{predict.sdid()}} and \code{\link[=residuals.sdid]{residuals.sdid()}}
@@ -54,20 +46,17 @@ counterfactual (\code{.fitted}), and their gap (\code{.resid}). This is the seri
 trajectory plot draws.
 }
 \details{
-With \code{conf.int = TRUE}, per-period uncertainty is added. The default
-\code{method = "conformal"} inverts a permutation test on the counterfactual
-residuals (Chernozhukov, Wuthrich & Zhu 2021): it is valid for a single
-treated unit, works with covariates, and adds \code{.conf.low}, \code{.conf.high}, and
-a per-period \code{.p.value} for the null of no effect. The \code{score} sets two
-independent axes: studentizing (a \code{"normalized"} prefix widens the band per
-period where the controls are harder to predict) and shape (a \code{"signed"}
-component gives asymmetric tails). So \code{"normalized"} (default), \code{"absolute"}
-(constant symmetric), \code{"signed"} (constant asymmetric), and
-\code{"normalized-signed"} (per-period asymmetric) span the combinations. The
-resampling methods (\code{"bootstrap"},
-\code{"jackknife"}, \code{"placebo"}) instead take the per-period standard deviation
-across resamples and add \code{.se}; these suit many-treated / event-study designs
-and are not available with covariates.
+With \code{conf.int = TRUE}, per-period conformal intervals are added
+(Chernozhukov, Wuthrich & Zhu 2021): a permutation test on the counterfactual
+residuals, valid for a single treated unit and covariate-friendly, adding
+\code{.conf.low}, \code{.conf.high}, and a per-period \code{.p.value} for the null of no
+effect. The \code{score} sets two independent axes: studentizing (a \code{"normalized"}
+prefix widens the band per period where the controls are harder to predict)
+and shape (a \code{"signed"} component gives asymmetric tails). So \code{"normalized"}
+(default), \code{"absolute"} (constant symmetric), \code{"signed"} (constant
+asymmetric), and \code{"normalized-signed"} (per-period asymmetric) span the
+combinations. For dynamic effects across adoption cohorts, see
+\code{\link[=event_study]{event_study()}}.
 
 \code{target} selects what the interval describes: the treatment effect
 (\code{"effect"}, default, bracketing \code{.resid}) or the counterfactual level

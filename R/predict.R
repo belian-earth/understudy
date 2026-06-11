@@ -63,12 +63,8 @@ sdid_paths <- function(object) {
 #' @param interval `"none"` (default) for the counterfactual vector, or
 #'   `"confidence"` for a `fit`/`lwr`/`upr` matrix.
 #' @param level Confidence level for the interval.
-#' @param method Interval method: `"conformal"` (default), `"bootstrap"`,
-#'   `"jackknife"`, or `"placebo"`.
 #' @param score Conformal conformity score: `"normalized"` (default),
-#'   `"absolute"`, `"signed"`, or `"normalized-signed"` (ignored by the
-#'   resampling methods).
-#' @param replications Resampling replications (resampling methods only).
+#'   `"absolute"`, `"signed"`, or `"normalized-signed"`.
 #' @param ... Ignored.
 #' @return A numeric vector over time (named by period) when
 #'   `interval = "none"`; otherwise a matrix with columns `fit`, `lwr`, `upr`
@@ -81,29 +77,17 @@ NULL
 #' @export
 predict.sdid <- function(object, interval = c("none", "confidence"),
                          level = 0.95,
-                         method = c("conformal", "bootstrap", "jackknife", "placebo"),
                          score = c("normalized", "absolute", "signed",
-                                   "normalized-signed"),
-                         replications = 200, ...) {
+                                   "normalized-signed"), ...) {
   interval <- rlang::arg_match(interval)
   p <- sdid_paths(object)
   if (interval == "none") {
     return(rlang::set_names(p$synthetic, p$time))
   }
-  method <- rlang::arg_match(method)
   score <- rlang::arg_match(score)
-  if (method == "conformal") {
-    band <- conformal_band(object, level, score, target = "counterfactual")
-    lwr <- band$lower
-    upr <- band$upper
-  } else {
-    se <- pointwise_se(object, method, replications, target = "counterfactual")
-    z <- stats::qnorm((1 + level) / 2)
-    lwr <- p$synthetic - z * se
-    upr <- p$synthetic + z * se
-  }
+  band <- conformal_band(object, level, score, target = "counterfactual")
   matrix(
-    c(p$synthetic, lwr, upr), ncol = 3,
+    c(p$synthetic, band$lower, band$upper), ncol = 3,
     dimnames = list(as.character(p$time), c("fit", "lwr", "upr"))
   )
 }

@@ -61,10 +61,9 @@ conformal_diagnostics(est)
 # p-value (moving-block) plus a conformal interval for the average post effect.
 conformal_test(est)
 
-# The resampling methods (bootstrap/jackknife/placebo) give per-period .se
-# instead; use them for many-treated / event-study designs.
-set.seed(1)
-augment(est, conf.int = TRUE, method = "placebo")
+# For dynamic effects by event time (and staggered designs), use event_study(),
+# which carries its own conformal bands.
+event_study(est, conf.int = TRUE)
 
 # Trajectory plot with the conformal band on the counterfactual.
 augment(est, conf.int = TRUE, target = "counterfactual") |>

@@ -95,20 +95,17 @@ glance.sdid <- function(x, ...) {
 #' counterfactual (`.fitted`), and their gap (`.resid`). This is the series the
 #' trajectory plot draws.
 #'
-#' With `conf.int = TRUE`, per-period uncertainty is added. The default
-#' `method = "conformal"` inverts a permutation test on the counterfactual
-#' residuals (Chernozhukov, Wuthrich & Zhu 2021): it is valid for a single
-#' treated unit, works with covariates, and adds `.conf.low`, `.conf.high`, and
-#' a per-period `.p.value` for the null of no effect. The `score` sets two
-#' independent axes: studentizing (a `"normalized"` prefix widens the band per
-#' period where the controls are harder to predict) and shape (a `"signed"`
-#' component gives asymmetric tails). So `"normalized"` (default), `"absolute"`
-#' (constant symmetric), `"signed"` (constant asymmetric), and
-#' `"normalized-signed"` (per-period asymmetric) span the combinations. The
-#' resampling methods (`"bootstrap"`,
-#' `"jackknife"`, `"placebo"`) instead take the per-period standard deviation
-#' across resamples and add `.se`; these suit many-treated / event-study designs
-#' and are not available with covariates.
+#' With `conf.int = TRUE`, per-period conformal intervals are added
+#' (Chernozhukov, Wuthrich & Zhu 2021): a permutation test on the counterfactual
+#' residuals, valid for a single treated unit and covariate-friendly, adding
+#' `.conf.low`, `.conf.high`, and a per-period `.p.value` for the null of no
+#' effect. The `score` sets two independent axes: studentizing (a `"normalized"`
+#' prefix widens the band per period where the controls are harder to predict)
+#' and shape (a `"signed"` component gives asymmetric tails). So `"normalized"`
+#' (default), `"absolute"` (constant symmetric), `"signed"` (constant
+#' asymmetric), and `"normalized-signed"` (per-period asymmetric) span the
+#' combinations. For dynamic effects across adoption cohorts, see
+#' [event_study()].
 #'
 #' `target` selects what the interval describes: the treatment effect
 #' (`"effect"`, default, bracketing `.resid`) or the counterfactual level
@@ -119,32 +116,25 @@ glance.sdid <- function(x, ...) {
 #' @param x A `sdid`.
 #' @param conf.int Logical; add per-period uncertainty columns.
 #' @param conf.level Confidence level for the interval.
-#' @param method Uncertainty method: `"conformal"` (default), `"bootstrap"`,
-#'   `"jackknife"`, or `"placebo"`.
 #' @param score Conformal conformity score: `"normalized"` (default, per-period
 #'   scaled width), `"absolute"` (symmetric constant width), `"signed"`
 #'   (asymmetric), or `"normalized-signed"` (per-period scaled and asymmetric).
-#'   Ignored by the resampling methods.
-#' @param replications Resampling replications (resampling methods only).
 #' @param target One of `"effect"` (interval on `.resid`) or `"counterfactual"`
 #'   (interval on `.fitted`).
-#' @param diagnostics Logical; for `method = "conformal"`, also run
-#'   [conformal_diagnostics()] and attach it as the `"calibration"` attribute.
+#' @param diagnostics Logical; also run [conformal_diagnostics()] and attach it
+#'   as the `"calibration"` attribute.
 #' @param ... Ignored.
 #' @return A tibble with `time`, `treated`, `.fitted`, `.resid`, `period`
-#'   (`"pre"`/`"post"`), and, when `conf.int = TRUE`, `.conf.low`/`.conf.high`
-#'   plus `.p.value` (conformal) or `.se` (resampling). Conformal results carry a
-#'   `"conformal"` attribute (achieved level, support, calibration sensitivity).
+#'   (`"pre"`/`"post"`), and, when `conf.int = TRUE`, `.conf.low`, `.conf.high`,
+#'   and `.p.value`, plus a `"conformal"` attribute (achieved level, support,
+#'   calibration sensitivity).
 #' @method augment sdid
 #' @export
 augment.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
-                         method = c("conformal", "bootstrap", "jackknife", "placebo"),
                          score = c("normalized", "absolute", "signed",
                                    "normalized-signed"),
-                         replications = 200,
                          target = c("effect", "counterfactual"),
                          diagnostics = FALSE, ...) {
-  method <- rlang::arg_match(method)
   score <- rlang::arg_match(score)
   target <- rlang::arg_match(target)
   p <- sdid_paths(x)
@@ -159,22 +149,13 @@ augment.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
     return(out)
   }
 
-  if (method == "conformal") {
-    band <- conformal_band(x, conf.level, score, target)
-    out$.conf.low <- band$lower
-    out$.conf.high <- band$upper
-    out$.p.value <- band$p.value
-    attr(out, "conformal") <- band$info
-    if (diagnostics) {
-      attr(out, "calibration") <- conformal_diagnostics(x, conf.level, score)
-    }
-  } else {
-    se <- pointwise_se(x, method, replications, target)
-    z <- stats::qnorm((1 + conf.level) / 2)
-    center <- if (target == "effect") out$.resid else out$.fitted
-    out$.se <- se
-    out$.conf.low <- center - z * se
-    out$.conf.high <- center + z * se
+  band <- conformal_band(x, conf.level, score, target)
+  out$.conf.low <- band$lower
+  out$.conf.high <- band$upper
+  out$.p.value <- band$p.value
+  attr(out, "conformal") <- band$info
+  if (diagnostics) {
+    attr(out, "calibration") <- conformal_diagnostics(x, conf.level, score)
   }
   out
 }
