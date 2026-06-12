@@ -10,9 +10,9 @@ test_that("block: California Prop 99 ATT matches Stata sdid", {
 })
 
 test_that("staggered: gender-quota ATT and per-cohort effects match Stata sdid", {
-  quota <- readRDS(test_path("fixtures", "quota.rds"))
   fit <- suppressMessages(
-    sdid(quota, outcome = womparl, unit = country, time = year, treatment = quota)
+    sdid(gender_quota, outcome = womparl, unit = country, time = year,
+         treatment = quota)
   )
   expect_equal(as.numeric(fit), 8.03410, tolerance = 1e-4) # paper e(ATT)
 
@@ -28,10 +28,9 @@ test_that("staggered: gender-quota ATT and per-cohort effects match Stata sdid",
 })
 
 test_that("staggered projected covariates match Kranz's xsynthdid", {
-  quota <- readRDS(test_path("fixtures", "quota.rds"))
-  quota <- quota[!is.na(quota$lngdp), ]
+  d <- gender_quota[!is.na(gender_quota$lngdp), ]
   fit <- suppressMessages(
-    sdid(quota, outcome = womparl, unit = country, time = year,
+    sdid(d, outcome = womparl, unit = country, time = year,
          treatment = quota, covariates = lngdp) # projected (default)
   )
   # 8.05289 reproduces xsynthdid::adjust.outcome.for.x exactly (one global beta

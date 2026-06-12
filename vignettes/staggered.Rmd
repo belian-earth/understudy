@@ -12,91 +12,90 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height
 ```
 
 Often units adopt treatment at different times. `understudy` handles this
-*staggered adoption* design automatically, and reports both an overall effect
-and, through `event_study()`, how the effect evolves relative to each cohort's
+*staggered adoption* design automatically, reporting both an overall effect and,
+through `event_study()`, how the effect evolves relative to each cohort's
 adoption.
 
 ```{r}
 library(understudy)
 ```
 
-## A staggered panel
+## The data
 
-We simulate 30 units over 12 periods: units 19-24 adopt at period 7, units 25-30
-adopt at period 10, and the rest are never treated.
+`gender_quota` is a country-by-year panel (119 countries, 1990-2015) of the
+share of women in parliament. Countries adopt a reserved-seat parliamentary
+gender quota in **seven different years**, so this is a genuine staggered design
+with never-treated controls. It comes from Bhalotra et al. (2022), via the Stata
+`sdid` illustration.
 
 ```{r}
-set.seed(11)
-n_unit <- 30L; n_time <- 12L
-df <- expand.grid(unit = 1:n_unit, time = 1:n_time)
-df <- df[order(df$unit, df$time), ]
-adopt <- ifelse(df$unit %in% 19:24, 7L, ifelse(df$unit %in% 25:30, 10L, Inf))
-df$treated <- as.integer(df$time >= adopt)
-df$y <- stats::rnorm(n_unit * n_time) + 0.1 * df$unit + 0.05 * df$time + 1.5 * df$treated
+head(gender_quota)
 ```
 
-`sdid()` detects the staggered structure from the treatment series and announces
-it. No change in syntax is needed.
+## Estimate
+
+No change in syntax: `sdid()` detects the staggered structure from the treatment
+series and announces it.
 
 ```{r}
-fit <- sdid(df, outcome = y, unit = unit, time = time, treatment = treated)
+fit <- sdid(gender_quota, outcome = womparl, unit = country, time = year,
+            treatment = quota)
 fit
 ```
 
-The overall ATT is a cohort-count-weighted average of a separate SDID fit for
-each adoption cohort against the never-treated controls (Clarke et al. 2023);
-the per-cohort breakdown is shown in the print output and in `glance()`.
+Quotas raise women's parliamentary representation by about
+`r round(as.numeric(fit), 1)` percentage points. The overall ATT is a
+cohort-count-weighted average of a separate SDID fit for each adoption cohort
+against the never-treated controls (Clarke et al. 2023); the per-cohort
+breakdown appears in the print output and in `glance()`.
 
 ```{r}
 glance(fit)
 ```
 
-Standard errors work as in the block case (`vcov()`, `confint()`, `tidy()`),
-reusing the fixed per-cohort weights across resamples.
+Standard errors work as in the block case. With several small cohorts the
+jackknife can be undefined, so bootstrap or placebo is the safe choice here.
 
 ```{r}
 set.seed(1)
-tidy(fit, conf.int = TRUE, method = "jackknife")
+tidy(fit, conf.int = TRUE, method = "bootstrap", replications = 200)
 ```
 
 ## Event study: dynamic effects
 
 The overall ATT averages over time and cohorts. `event_study()` instead reports
-the effect by **event time** `e = period - adoption`, pooled across cohorts.
-`e < 0` is pre-treatment (where the effect should be near zero if the synthetic
-control is credible), `e = 0` is the first treated period.
+the effect by **event time** `e = year - adoption`, pooled across cohorts.
+`e < 0` is pre-treatment (where the effect should sit near zero if the design is
+credible), `e = 0` is the first treated year.
 
 ```{r}
-es <- event_study(fit)
-es
+es <- event_study(fit, conf.int = TRUE)
+head(es)
 ```
 
-`conf.int = TRUE` adds conformal bands: the pre-event estimates form the
-reference against which post-event effects are tested, so pre-event intervals
-should straddle zero and a post-event interval clear of zero is a detected
-effect.
-
-```{r}
-event_study(fit, conf.int = TRUE)
-```
-
-The plot method draws the canonical event-study chart, with error bars, a zero
-line, and a marker at the onset.
+The plot method draws the canonical event-study chart, with conformal error
+bars, a zero line, and a marker at adoption.
 
 ```{r}
 plot(event_study(fit, conf.int = TRUE))
 ```
 
-This is the picture reviewers usually ask for: a flat, zero-straddling
-pre-period supports the design, and the post-period traces how the effect builds
-or fades. `event_study()` also works on a single-adoption (block) fit, where
-event time is simply calendar time shifted to the treatment date.
+A flat, zero-straddling pre-period supports the design; the post-period traces
+how the effect of quotas builds after adoption. The conformal bands here use the
+pre-event effects as their reference, so they are valid even though several
+cohorts are small.
 
-## Notes
+## Covariates
 
-- Covariates work in staggered designs too (see `vignette("covariates")`); the
-  projected method estimates one global coefficient and adjusts the outcome
-  before fitting each cohort.
-- The cross-cohort aggregation in `event_study()` is an extension beyond the
-  per-cohort event studies reported by Stata `sdid`; `n_cohorts` and `n_treated`
-  record how the composition changes across event time.
+Covariates work in staggered designs too. With the default projected method one
+global coefficient is estimated over the not-yet-treated observations and the
+outcome is adjusted before each cohort is fit.
+
+```{r}
+d <- gender_quota[!is.na(gender_quota$lngdp), ]
+sdid(d, outcome = womparl, unit = country, time = year, treatment = quota,
+     covariates = lngdp)
+```
+
+See `vignette("covariates")` for projected versus optimized covariate handling,
+and `vignette("inference")` for the conformal toolkit.
