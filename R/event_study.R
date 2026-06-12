@@ -158,8 +158,8 @@ plot.event_study <- function(x, ...) {
   } else {
     range(df$estimate, 0)
   }
-  tinyplot::tinyplot(
-    estimate ~ event_time, data = df, type = "b", ylim = ylim,
+  graphics::plot(
+    df$event_time, df$estimate, type = "b", pch = 19, ylim = ylim,
     main = "Event study", ylab = "Effect",
     xlab = "Event time (periods from adoption)", ...
   )

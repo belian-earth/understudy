@@ -1,76 +1,196 @@
 #' Plot a synthdid estimate
 #'
-#' Two views, selected by `type`:
+#' Views of a fitted [sdid()], selected by `type`:
 #' \describe{
 #'   \item{`"trajectory"` (default)}{the observed treated average against the
-#'     synthetic-control counterfactual over time, with a marker at treatment
-#'     onset. The counterfactual is the DiD-aligned synthetic control (see
-#'     [predict.sdid()]), so the lines track over the pre-period
-#'     and the post-period gap is the estimated effect.}
+#'     synthetic-control counterfactual over time, with the treatment onset
+#'     marked and the time weights `lambda` drawn as a ribbon along the bottom.}
+#'   \item{`"effect"`}{the per-period treatment effect (observed minus
+#'     counterfactual) with a conformal band and a zero line: the pre-period
+#'     should straddle zero, the post-period traces the dynamic effect.}
+#'   \item{`"units"`}{a bubble plot of each control unit's own
+#'     difference-in-differences contribution, sized by its weight, against the
+#'     overall ATT (and its jackknife interval where defined). Shows whether the
+#'     estimate rests on a few units.}
 #'   \item{`"weights"`}{the non-zero unit weights, largest first.}
+#'   \item{`"diagnostic"`}{a 2x2 panel of trajectory, effect, units, and weights,
+#'     for a quick read on fit, validity, and influence.}
 #' }
 #'
-#' Trajectory lines are drawn with \pkg{tinyplot} (base graphics under the
-#' hood), so you can annotate the result with base calls.
+#' All drawing uses base graphics, so results can be annotated with further base
+#' calls. Staggered-adoption fits are not supported here; use [event_study()].
 #'
 #' @param x A `sdid`.
-#' @param type `"trajectory"` or `"weights"`.
+#' @param type One of `"trajectory"`, `"effect"`, `"units"`, `"weights"`, or
+#'   `"diagnostic"`.
 #' @param top For `type = "weights"`, the maximum number of units to show.
+#' @param conf.level For `type = "effect"` (and the effect panel of the
+#'   diagnostic), the conformal confidence level.
 #' @param ... Passed to the underlying plot call.
 #' @return `x`, invisibly.
 #' @method plot sdid
 #' @export
-plot.sdid <- function(x, type = c("trajectory", "weights"), top = 20, ...) {
+plot.sdid <- function(x, type = c("trajectory", "effect", "units", "weights",
+                                  "diagnostic"),
+                      top = 20, conf.level = 0.9, ...) {
   abort_if_staggered(x, "plot")
   type <- rlang::arg_match(type)
   switch(type,
     trajectory = plot_trajectory(x, ...),
-    weights = plot_weights(x, top = top, ...)
+    effect = plot_effect(x, conf.level = conf.level, ...),
+    units = plot_units(x, ...),
+    weights = plot_weights(x, top = top, ...),
+    diagnostic = plot_diagnostic(x, top = top, conf.level = conf.level, ...)
   )
   invisible(x)
 }
 
-plot_trajectory <- function(x, ...) {
-  p <- sdid_paths(x)
-  T0 <- attr(x, "setup")$T0
-  label <- switch(attr(x, "estimator"),
+estimator_label <- function(x) {
+  switch(attr(x, "estimator"),
     sdid = "Synthetic diff-in-diff",
-    sc_estimate = "Synthetic control",
-    did_estimate = "Difference-in-differences",
+    sc = "Synthetic control",
+    did = "Difference-in-differences",
     "synthdid"
   )
-  df <- data.frame(
-    time = rep(p$time, 2L),
-    outcome = c(p$treated, p$synthetic),
-    series = factor(
-      rep(c("Treated", "Synthetic control"), each = length(p$time)),
-      levels = c("Treated", "Synthetic control")
-    )
+}
+
+# Onset x position (between the last pre and first post period), or NA.
+onset_x <- function(time, T0) {
+  if (is.numeric(time) && T0 >= 1L && T0 < length(time)) {
+    mean(time[c(T0, T0 + 1L)])
+  } else {
+    NA_real_
+  }
+}
+
+# Covariate-adjusted outcome matrix (Y - X beta).
+adjusted_Y <- function(x) {
+  setup <- attr(x, "setup")
+  w <- attr(x, "weights")
+  Y <- setup$Y
+  if (dim(setup$X)[3] > 0) {
+    for (k in seq_len(dim(setup$X)[3])) Y <- Y - w$beta[k] * setup$X[, , k]
+  }
+  Y
+}
+
+# Treated vs synthetic-control trajectories, onset marker, lambda ribbon.
+plot_trajectory <- function(x, lambda.ribbon = TRUE, ...) {
+  p <- sdid_paths(x)
+  T0 <- attr(x, "setup")$T0
+  xt <- if (is.numeric(p$time)) p$time else seq_along(p$time)
+  graphics::matplot(
+    xt, cbind(p$treated, p$synthetic), type = "l", lty = c(1, 2),
+    col = c("black", "steelblue"), lwd = 2, xlab = "", ylab = "outcome",
+    main = sprintf("%s: att = %.4g", estimator_label(x), as.numeric(x)), ...
   )
-  tinyplot::tinyplot(
-    outcome ~ time | series, data = df, type = "l",
-    main = sprintf("%s: att = %.4g", label, as.numeric(x)),
-    ylab = "Outcome", ...
-  )
-  if (is.numeric(p$time) && T0 >= 1L && T0 < length(p$time)) {
-    graphics::abline(v = mean(p$time[c(T0, T0 + 1L)]), lty = 3, col = "grey50")
+  graphics::legend("topright", c("Treated", "Synthetic control"),
+                   lty = c(1, 2), col = c("black", "steelblue"), lwd = 2,
+                   bty = "n", cex = 0.8)
+  ox <- onset_x(xt, T0)
+  if (!is.na(ox)) graphics::abline(v = ox, lty = 3, col = "grey50")
+  if (lambda.ribbon) {
+    lam <- attr(x, "weights")$lambda
+    if (length(lam) && any(lam > 0)) {
+      usr <- graphics::par("usr")
+      base <- usr[3]
+      h <- 0.1 * (usr[4] - usr[3])
+      xs <- xt[seq_len(T0)]
+      wbar <- if (length(xs) > 1) min(diff(sort(xs))) * 0.7 else 0.7
+      graphics::rect(xs - wbar / 2, base, xs + wbar / 2, base + h * (lam / max(lam)),
+                     col = grDevices::adjustcolor("grey40", 0.4), border = NA)
+    }
   }
   invisible(x)
 }
 
+# Per-period effect with a conformal band and a zero line.
+plot_effect <- function(x, conf.level = 0.9, ...) {
+  a <- suppressWarnings(augment(x, conf.int = TRUE, conf.level = conf.level,
+                                target = "effect"))
+  T0 <- attr(x, "setup")$T0
+  xt <- if (is.numeric(a$time)) a$time else seq_along(a$time)
+  graphics::plot(
+    xt, a$.resid, type = "b", pch = 19, col = "black",
+    ylim = range(a$.conf.low, a$.conf.high, 0), xlab = "", ylab = "effect",
+    main = sprintf("Per-period effect (%g%% conformal)", 100 * conf.level), ...
+  )
+  graphics::arrows(xt, a$.conf.low, xt, a$.conf.high, angle = 90, code = 3,
+                   length = 0.03, col = "grey60")
+  graphics::abline(h = 0, lty = 2, col = "grey50")
+  ox <- onset_x(xt, T0)
+  if (!is.na(ox)) graphics::abline(v = ox, lty = 3, col = "grey50")
+  invisible(x)
+}
+
+# Bubble plot: each control's own DiD contribution, sized by its weight, against
+# the ATT (and its jackknife band where defined).
+plot_units <- function(x, labels = TRUE, negligible = 1e-3, ...) {
+  setup <- attr(x, "setup")
+  w <- attr(x, "weights")
+  Y <- adjusted_Y(x)
+  N0 <- setup$N0
+  T0 <- setup$T0
+  n <- nrow(Y)
+  t <- ncol(Y)
+  N1 <- n - N0
+  T1 <- t - T0
+  lambda.pre <- c(w$lambda, rep(0, T1))
+  lambda.post <- c(rep(0, T0), rep(1 / T1, T1))
+  omega.treat <- c(rep(0, N0), rep(1 / N1, N1))
+  treated_term <- as.numeric(omega.treat %*% Y %*% (lambda.post - lambda.pre))
+  control_term <- as.numeric(Y[seq_len(N0), , drop = FALSE] %*% (lambda.post - lambda.pre))
+  difs <- treated_term - control_term
+  om <- w$omega
+  lab <- rownames(Y)[seq_len(N0)]
+  if (is.null(lab)) lab <- as.character(seq_len(N0))
+
+  ord <- order(om, decreasing = TRUE)
+  difs <- difs[ord]; om <- om[ord]; lab <- lab[ord]
+  big <- om > negligible
+  cexs <- 0.6 + 3 * sqrt(om / max(om))
+  att <- as.numeric(x)
+
+  graphics::plot(
+    seq_len(N0), difs, type = "n", xaxt = "n", xlab = "",
+    ylab = "per-unit effect", main = "Unit contributions (size = weight)", ...
+  )
+  graphics::abline(h = att, lwd = 1.5)
+  se <- suppressWarnings(tryCatch(sqrt(vcov(x, method = "jackknife")[1, 1]),
+                                  error = function(e) NA_real_))
+  if (is.finite(se)) {
+    graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = "grey50")
+  }
+  graphics::points(which(big), difs[big], cex = cexs[big], pch = 19)
+  graphics::points(which(!big), difs[!big], cex = 0.6, pch = 4,
+                   col = grDevices::adjustcolor("grey", 0.5))
+  if (labels) {
+    graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55)
+  }
+  invisible(x)
+}
+
+# Bar chart of the largest unit weights.
 plot_weights <- function(x, top = 20, ...) {
   setup <- attr(x, "setup")
   omega <- attr(x, "weights")$omega
   labels <- rownames(setup$Y)[seq_len(setup$N0)]
-  if (is.null(labels)) {
-    labels <- as.character(seq_len(setup$N0))
-  }
+  if (is.null(labels)) labels <- as.character(seq_len(setup$N0))
   keep <- order(omega, decreasing = TRUE)[seq_len(min(top, sum(omega > 1e-10)))]
   graphics::barplot(
-    rev(omega[keep]),
-    names.arg = rev(labels[keep]),
-    horiz = TRUE, las = 1, xlab = "weight",
-    main = "Unit weights (omega)", ...
+    rev(omega[keep]), names.arg = rev(labels[keep]), horiz = TRUE, las = 1,
+    cex.names = 0.7, xlab = "weight", main = "Unit weights (omega)", ...
   )
+  invisible(x)
+}
+
+# 2x2 diagnostic panel.
+plot_diagnostic <- function(x, top = 20, conf.level = 0.9, ...) {
+  op <- graphics::par(mfrow = c(2, 2), mar = c(4, 4, 2.5, 1))
+  on.exit(graphics::par(op), add = TRUE)
+  plot_trajectory(x, lambda.ribbon = TRUE)
+  plot_effect(x, conf.level = conf.level)
+  plot_units(x, labels = FALSE)
+  plot_weights(x, top = min(top, 12))
   invisible(x)
 }

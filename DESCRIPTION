@@ -28,7 +28,6 @@ Imports:
     generics,
     rlang (>= 1.1.0),
     tibble,
-    tinyplot,
     vctrs (>= 0.6.0)
 Suggests:
     broom,

@@ -84,19 +84,26 @@ glance(est)
 
 ## Plot
 
-The trajectory plot shows the treated average against its synthetic-control
-counterfactual; the post-period gap is the estimated effect. The onset is
-marked.
+The default trajectory plot shows the treated average against its
+synthetic-control counterfactual; the post-period gap is the estimated effect.
+The onset is marked, and the time weights are drawn as a ribbon along the
+bottom.
 
 ```{r}
 plot(est)
 ```
 
-The weight plot shows which control units make up the synthetic California.
+`type = "diagnostic"` gives a `check_model()`-style 2x2 for a quick read on the
+fit: the trajectory, the per-period effect with a conformal band (the pre-period
+should straddle zero), a bubble plot of each control's contribution sized by its
+weight (is the estimate driven by a few units?), and the unit weights.
 
-```{r}
-plot(est, type = "weights")
+```{r, fig.width = 8, fig.height = 6}
+plot(est, type = "diagnostic")
 ```
+
+The panels are also available individually as `type = "effect"`,
+`type = "units"`, and `type = "weights"`.
 
 ## Where next
 
