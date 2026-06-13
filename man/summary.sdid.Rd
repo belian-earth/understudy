@@ -12,15 +12,19 @@
 \item{weight.digits}{Digits for rounding the weight tables and effective sizes.}
 
 \item{fast}{If \code{TRUE}, use the jackknife standard error (faster) instead of
-the bootstrap.}
+the automatically selected method.}
 
 \item{...}{Ignored.}
 }
 \value{
-A list with the \code{estimate}, its standard error \code{se}, the influential
-\code{controls} and \code{periods} weight tables, and the design \code{dimensions}
-(treated/control counts and effective, weight-concentration-adjusted sizes).
+A \code{summary.sdid} object: a list with the \code{estimate}, its standard
+error \code{se}, the influential \code{controls} and \code{periods} weight tables, and the
+design \code{dimensions} (treated/control counts and effective,
+weight-concentration-adjusted sizes). Prints a formatted report.
 }
 \description{
-Summarize a synthdid estimate
+Returns a \code{summary.sdid} object that prints an \code{\link[stats:summary.lm]{stats::summary.lm()}}-style
+report: an \code{lm}-style coefficient table for the ATT (estimate, standard
+error, z, p), the study design with effective sample sizes, and the most
+influential unit and time weights.
 }
