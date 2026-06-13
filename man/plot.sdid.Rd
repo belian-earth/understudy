@@ -9,6 +9,7 @@
   type = c("diagnostic", "trajectory", "effect", "units", "weights"),
   top = 20,
   conf.level = 0.9,
+  id.n = 3,
   ...
 )
 }
@@ -22,6 +23,10 @@
 
 \item{conf.level}{For \code{type = "effect"} (and the effect panel of the
 diagnostic), the conformal confidence level.}
+
+\item{id.n}{For the unit bubble plot when axis labels are suppressed (as in
+the diagnostic panel), the number of most-influential donors to label,
+ranked by their leave-one-out pull on the ATT.}
 
 \item{...}{Passed to the underlying plot call.}
 }
@@ -44,8 +49,12 @@ should straddle zero, the post-period traces the dynamic effect.}
 \item{\code{"units"}}{a bubble plot of each control unit's own
 difference-in-differences contribution, sized by its weight, against the
 overall ATT (and its jackknife interval where defined). Shows whether the
-estimate rests on a few units.}
-\item{\code{"weights"}}{the non-zero unit weights, largest first.}
+estimate rests on a few units; the full donor pool is drawn, negligible-
+weight units as small crosses. In the diagnostic panel the most
+influential donors are labelled (a Cook's-distance-style flag, ranked by
+leave-one-out pull on the ATT) in place of every axis tick.}
+\item{\code{"weights"}}{the non-zero unit weights, largest first; the title
+reports "Top N" when more units carry weight than are shown.}
 }
 }
 \details{

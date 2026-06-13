@@ -15,8 +15,12 @@
 #'   \item{`"units"`}{a bubble plot of each control unit's own
 #'     difference-in-differences contribution, sized by its weight, against the
 #'     overall ATT (and its jackknife interval where defined). Shows whether the
-#'     estimate rests on a few units.}
-#'   \item{`"weights"`}{the non-zero unit weights, largest first.}
+#'     estimate rests on a few units; the full donor pool is drawn, negligible-
+#'     weight units as small crosses. In the diagnostic panel the most
+#'     influential donors are labelled (a Cook's-distance-style flag, ranked by
+#'     leave-one-out pull on the ATT) in place of every axis tick.}
+#'   \item{`"weights"`}{the non-zero unit weights, largest first; the title
+#'     reports "Top N" when more units carry weight than are shown.}
 #' }
 #'
 #' All drawing uses base graphics, so results can be annotated with further base
@@ -30,20 +34,24 @@
 #' @param top For `type = "weights"`, the maximum number of units to show.
 #' @param conf.level For `type = "effect"` (and the effect panel of the
 #'   diagnostic), the conformal confidence level.
+#' @param id.n For the unit bubble plot when axis labels are suppressed (as in
+#'   the diagnostic panel), the number of most-influential donors to label,
+#'   ranked by their leave-one-out pull on the ATT.
 #' @param ... Passed to the underlying plot call.
 #' @return `x`, invisibly.
 #' @method plot sdid
 #' @export
 plot.sdid <- function(x, type = c("diagnostic", "trajectory", "effect",
                                   "units", "weights"),
-                      top = 20, conf.level = 0.9, ...) {
+                      top = 20, conf.level = 0.9, id.n = 3, ...) {
   abort_if_staggered(x, "plot")
   type <- rlang::arg_match(type)
   switch(type,
-    diagnostic = plot_diagnostic(x, top = top, conf.level = conf.level, ...),
+    diagnostic = plot_diagnostic(x, top = top, conf.level = conf.level,
+                                 id.n = id.n, ...),
     trajectory = plot_trajectory(x, ...),
     effect = plot_effect(x, conf.level = conf.level, ...),
-    units = plot_units(x, ...),
+    units = plot_units(x, id.n = id.n, ...),
     weights = plot_weights(x, top = top, ...)
   )
   invisible(x)
@@ -146,7 +154,7 @@ plot_effect <- function(x, conf.level = 0.9, ...) {
 
 # Bubble plot: each control's own DiD contribution, sized by its weight, against
 # the ATT (and its jackknife band where defined).
-plot_units <- function(x, labels = TRUE, negligible = 1e-3, ...) {
+plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
   setup <- attr(x, "setup")
   w <- attr(x, "weights")
   Y <- adjusted_Y(x)
@@ -193,6 +201,26 @@ plot_units <- function(x, labels = TRUE, negligible = 1e-3, ...) {
     # would overlap.
     graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55,
                    gap.axis = -1)
+  } else if (id.n > 0) {
+    # Compact labelling (the diagnostic panel): flag only the most influential
+    # donors instead of every axis tick. Influence is the leave-one-out pull on
+    # the ATT, omega_i (dif_i - att) / (1 - omega_i): a Cook's-distance analogue
+    # that is large only when a donor is both heavily weighted and far from the
+    # ATT. The label sits on the side away from the ATT line to clear the cloud.
+    infl <- om * (difs - att) / pmax(1 - om, 1e-8)
+    cand <- which(big)
+    k <- min(id.n, length(cand))
+    if (k > 0) {
+      sel <- cand[order(abs(infl[cand]), decreasing = TRUE)[seq_len(k)]]
+      # Push edge labels inward (right of left-edge points, left of right-edge
+      # points) so long names are not clipped; otherwise place above/below the
+      # ATT line to clear the central cloud.
+      pos <- ifelse(sel <= 0.12 * N0, 4,
+              ifelse(sel >= 0.88 * N0, 2,
+              ifelse(difs[sel] >= att, 3, 1)))
+      graphics::text(sel, difs[sel], labels = lab[sel], pos = pos,
+                     offset = 0.5, cex = 0.65, col = "black")
+    }
   }
   invisible(x)
 }
@@ -203,22 +231,30 @@ plot_weights <- function(x, top = 20, ...) {
   omega <- attr(x, "weights")$omega
   labels <- rownames(setup$Y)[seq_len(setup$N0)]
   if (is.null(labels)) labels <- as.character(seq_len(setup$N0))
-  keep <- order(omega, decreasing = TRUE)[seq_len(min(top, sum(omega > 1e-10)))]
+  n_pos <- sum(omega > 1e-10)
+  keep <- order(omega, decreasing = TRUE)[seq_len(min(top, n_pos))]
+  # Signal that this is a ranked top-N view (the bubble plot shows the full
+  # donor pool, so bar count < bubble count is expected when truncated).
+  main <- if (length(keep) < n_pos) {
+    sprintf("Top %d unit weights (omega)", length(keep))
+  } else {
+    "Unit weights (omega)"
+  }
   graphics::barplot(
     rev(omega[keep]), names.arg = rev(labels[keep]), horiz = TRUE, las = 1,
-    cex.names = 0.7, xlab = "weight", main = "Unit weights (omega)",
+    cex.names = 0.7, xlab = "weight", main = main,
     col = grDevices::adjustcolor(sdid_blue, 0.7), border = sdid_blue, ...
   )
   invisible(x)
 }
 
 # 2x2 diagnostic panel.
-plot_diagnostic <- function(x, top = 20, conf.level = 0.9, ...) {
+plot_diagnostic <- function(x, top = 20, conf.level = 0.9, id.n = 3, ...) {
   op <- graphics::par(mfrow = c(2, 2), mar = c(4, 4, 2.5, 1))
   on.exit(graphics::par(op), add = TRUE)
   plot_trajectory(x, lambda.ribbon = TRUE)
   plot_effect(x, conf.level = conf.level)
-  plot_units(x, labels = FALSE)
+  plot_units(x, labels = FALSE, id.n = id.n)
   plot_weights(x, top = min(top, 12))
   invisible(x)
 }
