@@ -89,3 +89,7 @@ the unit weights. See `vignette("getting-started")`,
   [xsynthdid](https://github.com/skranz/xsynthdid).
 - Chernozhukov, Wuthrich & Zhu (2021), conformal inference for synthetic
   controls.
+- Greathouse, [mlsynth](https://github.com/jgreathouse9/mlsynth)
+  (Python): the reference implementation for the spatial estimator
+  (`spatial_sdid()`), and the source of the power-analysis and balance
+  diagnostics.

@@ -60,6 +60,8 @@ Construct \code{W} with \code{\link[=spatial_knn]{spatial_knn()}}, \code{\link[=
 \references{
 Serenini & Masek (2024), "Spatial Synthetic
 Difference-in-Differences," SSRN 4736857. Arkhangelsky et al. (2021).
+Reference implementation: Greathouse, \code{mlsynth} (Python),
+\url{https://github.com/jgreathouse9/mlsynth}.
 }
 \seealso{
 \code{\link[=sdid]{sdid()}}, \code{\link[=spatial_knn]{spatial_knn()}}, \code{\link[=row_standardize]{row_standardize()}}

@@ -35,6 +35,8 @@
 #'   pure-control `weights`, and a `partition` of unit counts.
 #' @references Serenini & Masek (2024), "Spatial Synthetic
 #'   Difference-in-Differences," SSRN 4736857. Arkhangelsky et al. (2021).
+#'   Reference implementation: Greathouse, `mlsynth` (Python),
+#'   <https://github.com/jgreathouse9/mlsynth>.
 #' @seealso [sdid()], [spatial_knn()], [row_standardize()]
 #' @export
 spatial_sdid <- function(data, outcome = 3, unit = 1, time = 2, treatment = 4,
