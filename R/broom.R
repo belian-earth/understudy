@@ -56,8 +56,10 @@ tidy.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
 #' treated/control and pre/post counts, number of covariates, the effective
 #' (weight-concentration adjusted) sample sizes, and, for a single-block fit,
 #' goodness-of-fit and relative-effect measures - the pre-treatment RMSE and
-#' R-squared (how well the synthetic control tracks before treatment) and the
-#' ATT as a percentage of the mean post-period counterfactual.
+#' R-squared (how well the synthetic control tracks before treatment), the
+#' lag-1 autocorrelation of the pre-period gap (`rho.pre`, a serial-correlation
+#' flag for the inference assumptions), and the ATT as a percentage of the mean
+#' post-period counterfactual.
 #'
 #' @param x A `sdid`.
 #' @param ... Ignored.
@@ -97,6 +99,7 @@ glance.sdid <- function(x, ...) {
     t0.effective = 1 / sum(w$lambda^2),
     rmse.pre = sqrt(mean(gap[pre]^2)),
     r.squared.pre = if (sst > 0) 1 - sum(gap[pre]^2) / sst else NA_real_,
+    rho.pre = ar1_coef(gap[pre]),
     att.percent = if (cf_post_mean != 0) 100 * as.numeric(x) / cf_post_mean else NA_real_
   )
 }
@@ -105,8 +108,8 @@ glance.sdid <- function(x, ...) {
 #'
 #' Composes [predict.sdid()] and [residuals.sdid()]
 #' into a per-period tibble: the observed treated average, the synthetic-control
-#' counterfactual (`.fitted`), and their gap (`.resid`). This is the series the
-#' trajectory plot draws.
+#' counterfactual (`.fitted`), their gap (`.resid`), and the gap as a percent of
+#' the counterfactual (`.percent`). This is the series the trajectory plot draws.
 #'
 #' With `conf.int = TRUE`, per-period conformal intervals are added
 #' (Chernozhukov, Wuthrich & Zhu 2021): a permutation test on the counterfactual
@@ -137,8 +140,8 @@ glance.sdid <- function(x, ...) {
 #' @param diagnostics Logical; also run [conformal_diagnostics()] and attach it
 #'   as the `"calibration"` attribute.
 #' @param ... Ignored.
-#' @return A tibble with `time`, `treated`, `.fitted`, `.resid`, `period`
-#'   (`"pre"`/`"post"`), and, when `conf.int = TRUE`, `.conf.low`, `.conf.high`,
+#' @return A tibble with `time`, `treated`, `.fitted`, `.resid`, `.percent`,
+#'   `period` (`"pre"`/`"post"`), and, when `conf.int = TRUE`, `.conf.low`, `.conf.high`,
 #'   and `.p.value`, plus a `"conformal"` attribute (achieved level, support,
 #'   calibration sensitivity).
 #' @method augment sdid
@@ -156,6 +159,8 @@ augment.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
     treated = p$treated,
     .fitted = p$synthetic,
     .resid = p$treated - p$synthetic,
+    .percent = ifelse(p$synthetic != 0,
+                      100 * (p$treated - p$synthetic) / p$synthetic, NA_real_),
     period = p$period
   )
   if (!conf.int) {

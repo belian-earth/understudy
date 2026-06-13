@@ -33,6 +33,14 @@ reference:
   - conformal_test
   - conformal_diagnostics
 
+- title: Diagnostics
+  desc: >
+    Design diagnostics: minimum-detectable-effect power analysis and treated-vs-
+    synthetic covariate balance.
+  contents:
+  - power_analysis
+  - balance
+
 - title: Event study
   desc: Dynamic (per-event-time) effects, for block and staggered designs.
   contents:

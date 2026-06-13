@@ -56,13 +56,14 @@ test_that("tidy / glance / augment follow broom conventions", {
   expect_equal(g$n.treated, nrow(m$Y) - m$N0)
   expect_lte(g$n0.effective, g$n.control)
   # fit + effect-size diagnostics
-  expect_true(all(c("rmse.pre", "r.squared.pre", "att.percent") %in% names(g)))
+  expect_true(all(c("rmse.pre", "r.squared.pre", "rho.pre", "att.percent") %in% names(g)))
   expect_gte(g$rmse.pre, 0)
   expect_lte(g$r.squared.pre, 1)
+  expect_true(g$rho.pre >= -0.99 && g$rho.pre <= 0.99)
 
   a <- augment(e)
   expect_equal(nrow(a), ncol(m$Y))
-  expect_named(a, c("time", "treated", ".fitted", ".resid", "period"))
+  expect_named(a, c("time", "treated", ".fitted", ".resid", ".percent", "period"))
 })
 
 test_that("augment(conf.int) uses conformal intervals", {

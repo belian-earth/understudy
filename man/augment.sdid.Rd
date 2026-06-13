@@ -34,16 +34,16 @@ as the \code{"calibration"} attribute.}
 \item{...}{Ignored.}
 }
 \value{
-A tibble with \code{time}, \code{treated}, \code{.fitted}, \code{.resid}, \code{period}
-(\code{"pre"}/\code{"post"}), and, when \code{conf.int = TRUE}, \code{.conf.low}, \code{.conf.high},
+A tibble with \code{time}, \code{treated}, \code{.fitted}, \code{.resid}, \code{.percent},
+\code{period} (\code{"pre"}/\code{"post"}), and, when \code{conf.int = TRUE}, \code{.conf.low}, \code{.conf.high},
 and \code{.p.value}, plus a \code{"conformal"} attribute (achieved level, support,
 calibration sensitivity).
 }
 \description{
 Composes \code{\link[=predict.sdid]{predict.sdid()}} and \code{\link[=residuals.sdid]{residuals.sdid()}}
 into a per-period tibble: the observed treated average, the synthetic-control
-counterfactual (\code{.fitted}), and their gap (\code{.resid}). This is the series the
-trajectory plot draws.
+counterfactual (\code{.fitted}), their gap (\code{.resid}), and the gap as a percent of
+the counterfactual (\code{.percent}). This is the series the trajectory plot draws.
 }
 \details{
 With \code{conf.int = TRUE}, per-period conformal intervals are added

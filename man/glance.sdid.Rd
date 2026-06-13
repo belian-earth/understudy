@@ -19,6 +19,8 @@ One-row tibble of design facts and fit diagnostics: the estimator,
 treated/control and pre/post counts, number of covariates, the effective
 (weight-concentration adjusted) sample sizes, and, for a single-block fit,
 goodness-of-fit and relative-effect measures - the pre-treatment RMSE and
-R-squared (how well the synthetic control tracks before treatment) and the
-ATT as a percentage of the mean post-period counterfactual.
+R-squared (how well the synthetic control tracks before treatment), the
+lag-1 autocorrelation of the pre-period gap (\code{rho.pre}, a serial-correlation
+flag for the inference assumptions), and the ATT as a percentage of the mean
+post-period counterfactual.
 }
