@@ -26,9 +26,10 @@ interface. Beyond the core estimator it adds:
   and `optimized`).
 
 Point estimates are validated to match the reference implementations
-exactly: the R [`synthdid`](https://github.com/synth-inference/synthdid)
-package, the Stata [`sdid`](https://github.com/Daniel-Pailanir/sdid)
-command, and Kranz’s [`xsynthdid`](https://github.com/skranz/xsynthdid).
+exactly: the R packages
+[`synthdid`](https://github.com/synth-inference/synthdid) and
+[`xsynthdid`](https://github.com/skranz/xsynthdid), and the Stata
+[`sdid`](https://github.com/Daniel-Pailanir/sdid) library.
 
 ## Installation
 
