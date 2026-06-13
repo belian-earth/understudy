@@ -148,6 +148,10 @@ plot_trajectory <- function(x, lambda.ribbon = TRUE, ...) {
       wbar <- if (length(xs) > 1) min(diff(sort(xs))) * 0.7 else 0.7
       graphics::rect(xs - wbar / 2, base, xs + wbar / 2, base + h * (lam / max(lam)),
                      col = grDevices::adjustcolor(sdid_green, 0.35), border = NA)
+      # Annotate the ribbon so the bars are self-explaining (plotmath lambda
+      # avoids a non-ASCII literal in the source).
+      graphics::text(xs[1], base + h * 1.25, labels = expression(lambda ~ "(time weights)"),
+                     pos = 4, offset = 0, cex = 0.6, col = sdid_green)
     }
   }
   invisible(x)
