@@ -56,7 +56,7 @@
 #'   `setup`, `opts`, and `call` as attributes. Works with [coef()], [vcov()],
 #'   [confint()], [predict()], [summary()], [plot()], and broom's [tidy()].
 #'
-#' @references Arkhangelsky, Athey, Hainmueller, Imbens, Wager (2021).
+#' @references Arkhangelsky, Athey, Hirshberg, Imbens, Wager (2021).
 #'   "Synthetic Difference-in-Differences." American Economic Review.
 #' @seealso [panel_matrices()], [vcov.sdid()], [tidy.sdid()]
 #' @export

@@ -7,7 +7,7 @@ Authors@R: c(
     person("belian.earth", role = "cph")
     )
 Description: A reimplementation of the synthetic difference-in-differences
-    estimator of Arkhangelsky, Athey, Hainmueller, Imbens and Wager (2021)
+    estimator of Arkhangelsky, Athey, Hirshberg, Imbens and Wager (2021)
     <doi:10.1257/aer.20190159>, with the Frank-Wolfe weight solver written
     in 'Rust' via 'extendr'. Aims for numerical parity with the reference
     'synthdid' R package while providing tidyverse-friendly inputs and

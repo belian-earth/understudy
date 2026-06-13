@@ -124,7 +124,7 @@ sdid(california_prop99, method = "sc")
 california_prop99 |> panel_matrices() |> sdid()
 }
 \references{
-Arkhangelsky, Athey, Hainmueller, Imbens, Wager (2021).
+Arkhangelsky, Athey, Hirshberg, Imbens, Wager (2021).
 "Synthetic Difference-in-Differences." American Economic Review.
 }
 \seealso{
