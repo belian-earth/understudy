@@ -36,6 +36,22 @@ test_that("power_analysis honours custom horizons and is staggered-aware", {
   expect_error(power_analysis(g), "staggered")
 })
 
+test_that("sigma and nobs are base-generic accessors for the fit", {
+  s <- panel_matrices(california_prop99)
+  e <- sdid(s$Y, s$N0, s$T0)
+
+  # sigma = pre-period gap SD = the noise scale power_analysis is built on
+  expect_equal(sigma(e), attr(power_analysis(e), "sigma"))
+  expect_equal(unname(sigma(e)), glance(e)$rmse.pre, tolerance = 0.2) # same ballpark
+
+  expect_identical(nobs(e), as.integer(nrow(s$Y) * ncol(s$Y)))
+
+  g <- sdid(gender_quota, outcome = "womparl", unit = "country",
+            time = "year", treatment = "quota")
+  expect_error(sigma(g), "staggered") # noise scale is single-block
+  expect_true(nobs(g) > 0) # but nobs is defined for any panel
+})
+
 test_that("balance reports SMDs between treated and synthetic", {
   s <- panel_matrices(california_prop99)
   e <- sdid(s$Y, s$N0, s$T0)
