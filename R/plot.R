@@ -319,7 +319,7 @@ plot_weights <- function(x, top = 20, ...) {
 
 # 2x2 diagnostic panel.
 plot_diagnostic <- function(x, top = 20, conf.level = 0.9, id.n = 3, ...) {
-  op <- graphics::par(mfrow = c(2, 2), mar = c(4, 4, 2.5, 1))
+  op <- graphics::par(mfrow = c(2, 2), mar = c(4.5, 4, 2.5, 1))
   on.exit(graphics::par(op), add = TRUE)
   plot_trajectory(x, lambda.ribbon = TRUE)
   plot_effect(x, conf.level = conf.level)
