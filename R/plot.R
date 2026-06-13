@@ -72,9 +72,26 @@ sdid_green <- "#1B9E77"
 sdid_orange <- "#D95F02"
 sdid_blue <- "#4C72B0"
 
-# Truncate long axis labels to `n` characters, marking truncation with a dot.
-abbrev_labels <- function(s, n = 10) {
-  ifelse(nchar(s) > n, paste0(substr(s, 1, n), "."), s)
+# Truncate long axis labels, marking truncation with a dot. Primary cap is the
+# first `n` characters; a secondary cap by rendered width then shrinks the few
+# labels that still overrun `n` average glyphs (proportional fonts make wide
+# capitals and multi-word names render wider than the character count implies,
+# so they would spill the margin otherwise).
+abbrev_labels <- function(s, n = 10, cex = 0.7) {
+  out <- ifelse(nchar(s) > n, paste0(substr(s, 1, n), "."), s)
+  if (grDevices::dev.cur() == 1L) {
+    return(out)
+  }
+  budget <- graphics::strwidth(strrep("0", n), cex = cex, units = "inches")
+  shrink <- function(lab) {
+    while (nchar(lab) > 2L &&
+           graphics::strwidth(lab, cex = cex, units = "inches") > budget) {
+      core <- sub("\\.$", "", lab)
+      lab <- paste0(substr(core, 1, nchar(core) - 1L), ".")
+    }
+    lab
+  }
+  vapply(out, shrink, character(1), USE.NAMES = FALSE)
 }
 
 estimator_label <- function(x) {
@@ -285,6 +302,12 @@ plot_weights <- function(x, top = 20, ...) {
     sprintf("Top %d unit weights (omega)", length(keep))
   } else {
     "Unit weights (omega)"
+  }
+  # Standalone (not inside the diagnostic panel grid): widen the left margin so
+  # the horizontal unit labels have room. The diagnostic sets its own margins.
+  if (all(graphics::par("mfrow") == 1L)) {
+    op <- graphics::par(mar = c(5, 6.5, 4, 2) + 0.1)
+    on.exit(graphics::par(op), add = TRUE)
   }
   graphics::barplot(
     rev(omega[keep]), names.arg = rev(abbrev_labels(labels[keep])), horiz = TRUE, las = 1,
