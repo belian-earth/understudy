@@ -1,6 +1,6 @@
 #' Frank-Wolfe synthetic-control weight solver
 #'
-#' Thin R wrapper over the Rust kernel [sc_weight_fw_rs()]. Solves for weights
+#' Thin R wrapper over the Rust kernel `sc_weight_fw_rs()`. Solves for weights
 #' on the unit simplex minimising `||A x - b||^2 / N0 + zeta^2 ||x||^2`, where
 #' `A` is the leading `T0` columns of `Y` and `b` is its final column. The
 #' uniform default initialisation is supplied here so the kernel always receives
