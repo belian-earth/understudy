@@ -4,7 +4,7 @@
 # object. Faithful to the maths of Arkhangelsky et al. (2021).
 sdid_fit <- function(Y, N0, T0,
                      X = array(dim = c(dim(Y), 0)),
-                     noise.level = stats::sd(apply(Y[1:N0, 1:T0, drop = FALSE], 1, diff)),
+                     noise.level = default_noise(Y, N0, T0),
                      eta.omega = ((nrow(Y) - N0) * (ncol(Y) - T0))^(1 / 4),
                      eta.lambda = 1e-6,
                      zeta.omega = eta.omega * noise.level,
@@ -23,8 +23,10 @@ sdid_fit <- function(Y, N0, T0,
   if (!is.matrix(Y)) {
     cli::cli_abort("{.arg Y} must be a matrix.")
   }
-  if (!(nrow(Y) > N0 && ncol(Y) > T0)) {
-    cli::cli_abort("Need {.arg N0} < nrow(Y) and {.arg T0} < ncol(Y).")
+  if (!(N0 >= 1 && T0 >= 1 && nrow(Y) > N0 && ncol(Y) > T0)) {
+    cli::cli_abort(
+      "Need {.arg N0} and {.arg T0} of at least 1, with {.arg N0} < nrow(Y) and {.arg T0} < ncol(Y)."
+    )
   }
   if (!is.list(weights)) {
     cli::cli_abort("{.arg weights} must be a list with elements {.field omega} and {.field lambda}.")
@@ -59,10 +61,23 @@ sdid_fit <- function(Y, N0, T0,
     # Block W = 0 mask: every control cell, plus treated units' pre-periods.
     w0 <- !((row(Y) > N0) & (col(Y) > T0))
     beta_proj <- project_beta(Y, X, w0)
+    check_projected_beta(beta_proj, X)
     for (k in seq_len(ncov)) Yw <- Yw - beta_proj[k] * X[, , k]
     if (missing(noise.level)) {
-      noise.level <- stats::sd(apply(Yw[1:N0, 1:T0, drop = FALSE], 1, diff))
+      noise.level <- default_noise(Yw, N0, T0)
     }
+  }
+
+  # Force and validate the noise scale before it feeds the regularisation. A
+  # non-finite or non-positive scale means the pre-treatment control outcomes do
+  # not vary, so the penalties (and the estimate) are undefined.
+  noise.level <- noise.level
+  if (!is.finite(noise.level) || noise.level <= 0) {
+    cli::cli_abort(c(
+      "Cannot determine a noise scale from the pre-treatment control outcomes.",
+      "i" = "The outcome has (near) zero variation there, so the regularisation is \\
+             undefined. Check for a constant or mis-joined {.arg outcome}."
+    ))
   }
 
   lambda.warm <- if (is.null(weights$lambda)) numeric(0) else as.double(weights$lambda)
@@ -141,6 +156,36 @@ attach_inference <- function(object, se, replications) {
 }
 
 # --- internal helpers -------------------------------------------------------
+
+# Noise scale (synthdid default): SD of the control units' pre-period first
+# differences. With a single pre-period there are no first differences, so fall
+# back to the cross-sectional SD of the control pre-period level.
+default_noise <- function(Y, N0, T0) {
+  pre <- Y[seq_len(N0), seq_len(T0), drop = FALSE]
+  if (T0 >= 2) {
+    stats::sd(apply(pre, 1, diff))
+  } else {
+    stats::sd(pre[, 1])
+  }
+}
+
+# Projected-covariate OLS returns NA coefficients for columns aliased by another
+# covariate or by the unit/time fixed effects (collinear or constant). Left
+# unchecked these poison the working outcome with NA and surface as an opaque
+# Rust "Must not be NA." Abort early, naming the offending covariate(s).
+check_projected_beta <- function(beta, X) {
+  if (!anyNA(beta)) {
+    return(invisible())
+  }
+  labs <- dimnames(X)[[3]]
+  if (is.null(labs)) labs <- paste0("X", seq_along(beta))
+  bad <- labs[is.na(beta)]
+  cli::cli_abort(c(
+    "Projected covariate adjustment failed: {cli::qty(bad)}covariate{?s} {.val {bad}} {?is/are} collinear.",
+    "i" = "Collinear with another covariate or with the unit/time fixed effects. Drop the \\
+           {cli::qty(bad)}redundant covariate{?s}, or use {.code cov_method = \"optimized\"}."
+  ))
+}
 
 # Projected-covariate coefficients (Kranz 2022): a single two-way fixed-effects
 # OLS of the outcome on the covariates over the not-yet-treated cells (`w0` is

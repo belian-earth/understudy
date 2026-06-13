@@ -21,6 +21,7 @@ run_staggered <- function(panel, method, se, call, ...) {
   beta <- numeric(0)
   if (dim(X)[3] > 0 && cov_method == "projected") {
     beta <- project_beta(Y, X, panel$W == 0)
+    check_projected_beta(beta, X)
     for (k in seq_len(dim(X)[3])) Y <- Y - beta[k] * X[, , k]
     X <- array(dim = c(dim(Y), 0))
     dots$cov_method <- NULL
@@ -225,12 +226,12 @@ staggered_na_warn <- function(method) {
 }
 
 # Guard: many single-block methods are not yet defined for staggered fits.
-abort_if_staggered <- function(x, fn) {
+abort_if_staggered <- function(x, fn, call = rlang::caller_env()) {
   if (isTRUE(attr(x, "staggered"))) {
     cli::cli_abort(c(
       "{.fn {fn}} is not yet available for staggered-adoption fits.",
-      "i" = "Use the per-cohort fits in {.code attr(x, \"blocks\")} for now."
-    ))
+      "i" = "For per-cohort weights and fits, use {.code attr(x, \"blocks\")[[i]]$fit}."
+    ), call = call)
   }
   invisible(x)
 }

@@ -8,6 +8,14 @@
 #' @export
 format.sdid <- function(x, digits = 4, ...) {
   setup <- attr(x, "setup")
+  if (isTRUE(attr(x, "staggered"))) {
+    n_tr <- sum(vapply(attr(x, "blocks"), function(b) b$n_treated, numeric(1)))
+    return(sprintf(
+      "synthdid estimate (staggered): %s (N0=%d, cohorts=%d, N1=%d)",
+      format(as.numeric(x), digits = digits),
+      setup$N0, length(setup$cohorts), n_tr
+    ))
+  }
   N0 <- setup$N0
   T0 <- setup$T0
   sprintf(
@@ -55,12 +63,12 @@ print.sdid <- function(x, digits = 4, top = 3, ...) {
 
   items <- c(
     "Estimate" = "{.strong {format(as.numeric(x), digits = digits)}}",
-    "Treated" = "{N1} unit{?s} × {T1} post-period{?s}",
+    "Treated" = "{N1} unit{?s} \u00d7 {T1} post-period{?s}",
     "Controls" = "{N0} unit{?s} (effective {round(n0.eff, 1)})",
     "Pre-periods" = "{T0} (effective {round(t0.eff, 1)})"
   )
   if (ncov > 0) {
-    items["Covariates"] <- "{ncov} (β = {.val {round(weights$beta, 3)}})"
+    items["Covariates"] <- "{ncov} (\u03b2 = {.val {round(weights$beta, 3)}})"
   }
   inf <- attr(x, "inference")
   if (!is.null(inf) && is.finite(inf$se)) {

@@ -153,7 +153,7 @@ augment.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
                          diagnostics = FALSE, ...) {
   score <- rlang::arg_match(score)
   target <- rlang::arg_match(target)
-  p <- sdid_paths(x)
+  p <- sdid_paths(x, "augment")
   out <- tibble::tibble(
     time = p$time,
     treated = p$treated,

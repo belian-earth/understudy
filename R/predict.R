@@ -3,8 +3,8 @@
 # lambda-weighted pre-period gap) so it is the proper counterfactual for the
 # treated average: aligned in the pre-period, with the post-period gap being the
 # dynamic treatment effect.
-sdid_paths <- function(object) {
-  abort_if_staggered(object, "predict")
+sdid_paths <- function(object, fn = "predict", call = rlang::caller_env()) {
+  abort_if_staggered(object, fn, call = call)
   setup <- attr(object, "setup")
   w <- attr(object, "weights")
   Y <- setup$Y
@@ -96,6 +96,7 @@ predict.sdid <- function(object, interval = c("none", "confidence"),
 #' @method fitted sdid
 #' @export
 fitted.sdid <- function(object, ...) {
+  abort_if_staggered(object, "fitted")
   predict(object, ...)
 }
 
@@ -103,6 +104,6 @@ fitted.sdid <- function(object, ...) {
 #' @method residuals sdid
 #' @export
 residuals.sdid <- function(object, ...) {
-  p <- sdid_paths(object)
+  p <- sdid_paths(object, "residuals")
   rlang::set_names(p$treated - p$synthetic, p$time)
 }

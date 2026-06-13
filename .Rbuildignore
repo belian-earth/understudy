@@ -12,3 +12,8 @@
 ^docs$
 ^pkgdown$
 ^scratch$
+^TODO\.md$
+^README\.Rmd$
+^\.claude$
+^REVIEW_PLAN\.md$
+^REVIEW_FINDINGS\.md$

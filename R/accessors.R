@@ -35,7 +35,7 @@ weights.sdid <- function(object, ...) {
 #' @method sigma sdid
 #' @export
 sigma.sdid <- function(object, ...) {
-  p <- sdid_paths(object) # handles covariates; aborts on staggered
+  p <- sdid_paths(object, "sigma") # handles covariates; aborts on staggered
   stats::sd((p$treated - p$synthetic)[p$period == "pre"])
 }
 

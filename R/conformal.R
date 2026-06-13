@@ -202,7 +202,7 @@ conformal_diagnostics <- function(object, conf.level = 0.95,
                                   score = c("normalized", "absolute", "signed",
                                             "normalized-signed")) {
   score <- rlang::arg_match(score)
-  p <- sdid_paths(object)
+  p <- sdid_paths(object, "conformal_diagnostics")
   resid <- p$treated - p$synthetic
   is_pre <- p$period == "pre"
   pre <- resid[is_pre]
@@ -272,7 +272,7 @@ conformal_diagnostics <- function(object, conf.level = 0.95,
 conformal_test <- function(object, level = 0.95,
                            score = c("normalized", "absolute"), block = NULL) {
   score <- rlang::arg_match(score)
-  p <- sdid_paths(object)
+  p <- sdid_paths(object, "conformal_test")
   resid <- p$treated - p$synthetic
   is_pre <- p$period == "pre"
   t0 <- sum(is_pre)

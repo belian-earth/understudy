@@ -12,7 +12,8 @@ panel_matrices(
   treatment = 4,
   covariates = NULL,
   cluster = NULL,
-  treated_last = TRUE
+  treated_last = TRUE,
+  call = rlang::caller_env()
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ panel and used by \code{\link[=vcov.sdid]{vcov.sdid()}} for clustered standard e
 
 \item{treated_last}{Logical; sort treated units to the last rows of \code{Y}. If
 \code{FALSE}, rows keep their unit ordering.}
+
+\item{call}{The environment from which input-validation errors are reported
+(advanced; defaults to the caller, so errors point at the calling function).}
 }
 \value{
 An \link{sdid_panel} object (a list with class \code{sdid_panel}) holding \code{Y}
