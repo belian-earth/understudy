@@ -52,9 +52,12 @@ tidy.sdid <- function(x, conf.int = FALSE, conf.level = 0.95,
 
 #' Glance at a synthdid estimate
 #'
-#' One-row tibble of design facts: the estimator, treated/control and
-#' pre/post counts, number of covariates, and the effective
-#' (weight-concentration adjusted) sample sizes.
+#' One-row tibble of design facts and fit diagnostics: the estimator,
+#' treated/control and pre/post counts, number of covariates, the effective
+#' (weight-concentration adjusted) sample sizes, and, for a single-block fit,
+#' goodness-of-fit and relative-effect measures - the pre-treatment RMSE and
+#' R-squared (how well the synthetic control tracks before treatment) and the
+#' ATT as a percentage of the mean post-period counterfactual.
 #'
 #' @param x A `sdid`.
 #' @param ... Ignored.
@@ -76,6 +79,13 @@ glance.sdid <- function(x, ...) {
     ))
   }
   w <- attr(x, "weights")
+  p <- sdid_paths(x)
+  gap <- p$treated - p$synthetic
+  pre <- p$period == "pre"
+  post <- p$period == "post"
+  obs_pre <- p$treated[pre]
+  sst <- sum((obs_pre - mean(obs_pre))^2)
+  cf_post_mean <- mean(p$synthetic[post])
   tibble::tibble(
     estimator = attr(x, "estimator"),
     n.treated = nrow(setup$Y) - setup$N0,
@@ -84,7 +94,10 @@ glance.sdid <- function(x, ...) {
     n.post = ncol(setup$Y) - setup$T0,
     n.covariates = dim(setup$X)[3],
     n0.effective = 1 / sum(w$omega^2),
-    t0.effective = 1 / sum(w$lambda^2)
+    t0.effective = 1 / sum(w$lambda^2),
+    rmse.pre = sqrt(mean(gap[pre]^2)),
+    r.squared.pre = if (sst > 0) 1 - sum(gap[pre]^2) / sst else NA_real_,
+    att.percent = if (cf_post_mean != 0) 100 * as.numeric(x) / cf_post_mean else NA_real_
   )
 }
 

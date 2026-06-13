@@ -55,6 +55,10 @@ test_that("tidy / glance / augment follow broom conventions", {
   expect_s3_class(g, "tbl_df")
   expect_equal(g$n.treated, nrow(m$Y) - m$N0)
   expect_lte(g$n0.effective, g$n.control)
+  # fit + effect-size diagnostics
+  expect_true(all(c("rmse.pre", "r.squared.pre", "att.percent") %in% names(g)))
+  expect_gte(g$rmse.pre, 0)
+  expect_lte(g$r.squared.pre, 1)
 
   a <- augment(e)
   expect_equal(nrow(a), ncol(m$Y))

@@ -15,7 +15,10 @@
 A one-row tibble.
 }
 \description{
-One-row tibble of design facts: the estimator, treated/control and
-pre/post counts, number of covariates, and the effective
-(weight-concentration adjusted) sample sizes.
+One-row tibble of design facts and fit diagnostics: the estimator,
+treated/control and pre/post counts, number of covariates, the effective
+(weight-concentration adjusted) sample sizes, and, for a single-block fit,
+goodness-of-fit and relative-effect measures - the pre-treatment RMSE and
+R-squared (how well the synthetic control tracks before treatment) and the
+ATT as a percentage of the mean post-period counterfactual.
 }
