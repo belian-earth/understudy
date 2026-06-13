@@ -207,7 +207,7 @@ plot_weights <- function(x, top = 20, ...) {
   graphics::barplot(
     rev(omega[keep]), names.arg = rev(labels[keep]), horiz = TRUE, las = 1,
     cex.names = 0.7, xlab = "weight", main = "Unit weights (omega)",
-    col = grDevices::adjustcolor(sdid_green, 0.7), border = sdid_green, ...
+    col = grDevices::adjustcolor(sdid_blue, 0.7), border = sdid_blue, ...
   )
   invisible(x)
 }
