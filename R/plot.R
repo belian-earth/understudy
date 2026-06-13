@@ -180,12 +180,19 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
   cexs <- 0.6 + 3 * sqrt(om / max(om))
   att <- as.numeric(x)
 
-  graphics::plot(
-    seq_len(N0), difs, type = "n", xaxt = "n", xlab = "",
-    ylab = "per-unit effect", main = "Unit contributions (size = weight)", ...
-  )
   se <- suppressWarnings(tryCatch(sqrt(vcov(x, method = "jackknife")[1, 1]),
                                   error = function(e) NA_real_))
+  # Pad the y-range 10% each end so bubbles and their labels are not clipped;
+  # include the jackknife band so it stays in view.
+  yr <- range(difs, na.rm = TRUE)
+  if (is.finite(se)) yr <- range(yr, att + c(-1.96, 1.96) * se)
+  pad <- 0.1 * diff(yr)
+
+  graphics::plot(
+    seq_len(N0), difs, type = "n", xaxt = "n", xlab = "",
+    ylab = "per-unit effect", ylim = yr + c(-pad, pad),
+    main = "Unit contributions (size = weight)", ...
+  )
   if (is.finite(se)) {
     graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = "grey60")
   }
