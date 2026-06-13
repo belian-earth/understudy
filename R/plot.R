@@ -72,6 +72,11 @@ sdid_green <- "#1B9E77"
 sdid_orange <- "#D95F02"
 sdid_blue <- "#4C72B0"
 
+# Truncate long axis labels to `n` characters, marking truncation with a dot.
+abbrev_labels <- function(s, n = 10) {
+  ifelse(nchar(s) > n, paste0(substr(s, 1, n), "."), s)
+}
+
 estimator_label <- function(x) {
   switch(attr(x, "estimator"),
     sdid = "Synthetic diff-in-diff",
@@ -282,7 +287,7 @@ plot_weights <- function(x, top = 20, ...) {
     "Unit weights (omega)"
   }
   graphics::barplot(
-    rev(omega[keep]), names.arg = rev(labels[keep]), horiz = TRUE, las = 1,
+    rev(omega[keep]), names.arg = rev(abbrev_labels(labels[keep])), horiz = TRUE, las = 1,
     cex.names = 0.7, xlab = "weight", main = main,
     col = grDevices::adjustcolor(sdid_blue, 0.7), border = sdid_blue, ...
   )
