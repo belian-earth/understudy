@@ -231,7 +231,7 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
       for (j in seq_along(sel)) {
         i <- sel[j]
         graphics::text(i, difs[i], labels = lab[i], pos = pos[j],
-                       offset = 0.6 * cexs[i] + 0.3, cex = 0.65, col = "black")
+                       offset = 0.35 * cexs[i] + 0.15, cex = 0.65, col = "black")
       }
     }
   }
