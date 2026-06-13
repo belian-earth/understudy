@@ -17,3 +17,5 @@
 ^\.claude$
 ^REVIEW_PLAN\.md$
 ^REVIEW_FINDINGS\.md$
+^\.github$
+^codecov\.yml$
