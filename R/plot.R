@@ -49,10 +49,12 @@ plot.sdid <- function(x, type = c("diagnostic", "trajectory", "effect",
   invisible(x)
 }
 
-# Modern qualitative accents (ColorBrewer Dark2): green for the data, orange for
-# the reference/estimate. Hardcoded to avoid a palette dependency.
+# Modern qualitative accents: green for the observed/treated series and weights,
+# orange for the synthetic counterfactual (Dark2), blue for the unit-contribution
+# bubbles (a distinct series). Hardcoded to avoid a palette dependency.
 sdid_green <- "#1B9E77"
 sdid_orange <- "#D95F02"
+sdid_blue <- "#4C72B0"
 
 estimator_label <- function(x) {
   switch(attr(x, "estimator"),
@@ -130,7 +132,11 @@ plot_effect <- function(x, conf.level = 0.9, ...) {
     c(xt[ord], rev(xt[ord])), c(a$.conf.low[ord], rev(a$.conf.high[ord])),
     col = grDevices::adjustcolor(sdid_green, 0.18), border = NA
   )
-  graphics::abline(h = 0, lty = 2, col = "grey50")
+  # Fine dotted lines tracing the band's outer bounds.
+  graphics::lines(xt[ord], a$.conf.low[ord], lty = 3, lwd = 1, col = sdid_green)
+  graphics::lines(xt[ord], a$.conf.high[ord], lty = 3, lwd = 1, col = sdid_green)
+  # Zero effect lies on the synthetic counterfactual, so colour it orange to match.
+  graphics::abline(h = 0, lty = 2, col = sdid_orange)
   ox <- onset_x(xt, T0)
   if (!is.na(ox)) graphics::abline(v = ox, lty = 3, col = "grey50")
   graphics::lines(xt[ord], a$.resid[ord], col = sdid_green, lwd = 2)
@@ -173,15 +179,20 @@ plot_units <- function(x, labels = TRUE, negligible = 1e-3, ...) {
   se <- suppressWarnings(tryCatch(sqrt(vcov(x, method = "jackknife")[1, 1]),
                                   error = function(e) NA_real_))
   if (is.finite(se)) {
-    graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = sdid_orange)
+    graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = "grey60")
   }
-  graphics::abline(h = att, lwd = 1.5, col = sdid_orange)
+  # Neutral dotted ATT reference: the bubbles are a distinct series, not the
+  # treated/counterfactual pair, so this does not borrow the orange.
+  graphics::abline(h = att, lty = 3, lwd = 1.5, col = "black")
   graphics::points(which(big), difs[big], cex = cexs[big], pch = 21,
-                   bg = grDevices::adjustcolor(sdid_green, 0.6), col = sdid_green)
+                   bg = grDevices::adjustcolor(sdid_blue, 0.6), col = sdid_blue)
   graphics::points(which(!big), difs[!big], cex = 0.6, pch = 4,
                    col = grDevices::adjustcolor("grey", 0.5))
   if (labels) {
-    graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55)
+    # gap.axis = -1 forces every label; base R otherwise thins long names that
+    # would overlap.
+    graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55,
+                   gap.axis = -1)
   }
   invisible(x)
 }
