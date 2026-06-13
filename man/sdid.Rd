@@ -80,11 +80,15 @@ jointly inside the covariate solver. We default to projected because it is
 more robust to high-variance covariates and keeps conformal inference valid
 with covariates; use optimized for parity with R \code{synthdid}. Two caveats on
 the non-default optimized method: it can be sensitive to covariates on very
-different scales (standardise them, or prefer projected), and resampling
-standard errors re-estimate its coefficients each replication. For
-projected, resampling standard errors hold the coefficients fixed (treating
-the adjustment as known), which can be mildly anti-conservative in small
-panels; conformal intervals (see \code{\link[=augment.sdid]{augment.sdid()}}) avoid this entirely.}
+different scales (standardise them, or prefer projected), and, for block
+designs, resampling standard errors re-estimate its coefficients each
+replication. For staggered designs the resampling standard error holds the
+per-cohort coefficients fixed, as it does the unit and time weights, and
+residualises each cohort by them so the variance is computed on the same
+covariate-adjusted outcome as the point estimate. For projected, resampling
+standard errors hold the coefficients fixed (treating the adjustment as
+known), which can be mildly anti-conservative in small panels; conformal
+intervals (see \code{\link[=augment.sdid]{augment.sdid()}}) avoid this entirely.}
 
 \item{N0, T0}{Matrix method: number of control units and pre-treatment periods.}
 

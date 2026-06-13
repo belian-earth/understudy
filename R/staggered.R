@@ -134,15 +134,29 @@ staggered_se <- function(object, method, replications) {
   }
   G <- length(groups)
 
+  X <- setup$X
+  ncov <- dim(X)[3]
   cw <- lapply(blocks, function(b) {
+    beta_b <- attr(b$fit, "weights")$beta
+    # Optimized covariates store a per-cohort beta on the fit but leave setup$Y
+    # raw, so residualise each cohort's outcome by its beta here: the resampled
+    # SE is then computed on the same covariate-adjusted outcome that produced
+    # the point estimate (verified: residualise-then-contract with the fixed
+    # weights reproduces the cohort tau exactly). Projected already residualised
+    # setup$Y once and carries no per-fit beta, so it is left untouched.
+    Yb <- Y
+    if (ncov > 0 && length(beta_b) == ncov) {
+      for (k in seq_len(ncov)) Yb <- Yb - beta_b[k] * X[, , k]
+    }
     list(a = b$cohort, treated = which(adopt == b$cohort),
-         omega = attr(b$fit, "weights")$omega, lambda = attr(b$fit, "weights")$lambda)
+         omega = attr(b$fit, "weights")$omega,
+         lambda = attr(b$fit, "weights")$lambda, Y = Yb)
   })
   att_for <- function(idx) {
     taus <- numeric(0)
     ws <- numeric(0)
     for (b in cw) {
-      r <- cohort_tau(Y, never, b$treated, b$omega, b$lambda, b$a, T, idx)
+      r <- cohort_tau(b$Y, never, b$treated, b$omega, b$lambda, b$a, T, idx)
       if (!is.null(r)) {
         taus <- c(taus, r$tau)
         ws <- c(ws, r$w)
@@ -187,7 +201,7 @@ staggered_se <- function(object, method, replications) {
       for (i in seq_along(cw)) {
         trt <- perm[(pos + 1L):(pos + n_a[i])]
         pos <- pos + n_a[i]
-        r <- placebo_cohort_tau(Y, never, ctrl, trt, cw[[i]]$omega, cw[[i]]$lambda, cw[[i]]$a, T)
+        r <- placebo_cohort_tau(cw[[i]]$Y, never, ctrl, trt, cw[[i]]$omega, cw[[i]]$lambda, cw[[i]]$a, T)
         taus[i] <- r$tau
         ws[i] <- r$w
       }

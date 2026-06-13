@@ -53,9 +53,10 @@ test_that("power_analysis and balance pin their California diagnostics", {
   expect_equal(attr(b, "smd.abs.max"), 0.0169320697, tolerance = 1e-6)
 })
 
-test_that("staggered + optimized covariates: point estimate pinned, SE on raw Y", {
-  # Documents known limitation: for optimized covariates the staggered fit does
-  # not store a global beta, so staggered_se re-aggregates on the raw outcome.
+test_that("staggered + optimized covariates: SE is computed on the adjusted outcome", {
+  # The staggered SE residualises each cohort by its stored beta before the
+  # fixed-weight contraction, so it is computed on the same covariate-adjusted
+  # outcome as the point estimate (not the raw outcome).
   set.seed(11)
   N <- 30L; T <- 12L
   df <- expand.grid(unit = 1:N, time = 1:T)
@@ -69,9 +70,8 @@ test_that("staggered + optimized covariates: point estimate pinned, SE on raw Y"
                                treatment = treated, covariates = x1,
                                cov_method = "optimized"))
   expect_equal(as.numeric(fit), 1.56205245, tolerance = 1e-5)
-  # Limitation guard: no global beta stored for the optimized staggered path.
-  expect_length(attr(fit, "setup")$beta, 0L)
+  # Jackknife is deterministic (leave-one-out), so pin the value directly.
   jk <- as.numeric(vcov(fit, method = "jackknife"))
-  expect_equal(jk, 0.12817101, tolerance = 1e-4)
+  expect_equal(jk, 0.07607010, tolerance = 1e-5)
   expect_gt(jk, 0)
 })
