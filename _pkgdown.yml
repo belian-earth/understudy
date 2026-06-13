@@ -38,6 +38,12 @@ reference:
   contents:
   - event_study
 
+- title: Spatial spillovers
+  desc: Spatial SDID separating direct and spillover effects, with weight-matrix helpers.
+  contents:
+  - spatial_sdid
+  - spatial_weights
+
 - title: Inspect and extract
   desc: Summaries, fitted weights, and the synthetic-control counterfactual.
   contents:
