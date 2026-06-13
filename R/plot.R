@@ -151,7 +151,7 @@ plot_trajectory <- function(x, lambda.ribbon = TRUE, ...) {
       # Annotate the ribbon so the bars are self-explaining (plotmath lambda
       # avoids a non-ASCII literal in the source).
       graphics::text(xs[1], base + h * 1.25, labels = expression(lambda ~ "(time weights)"),
-                     pos = 4, offset = 0, cex = 0.6, col = "black")
+                     pos = 4, offset = 0, cex = 0.72, col = "black")
     }
   }
   invisible(x)
