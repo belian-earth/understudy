@@ -9,3 +9,4 @@ src/Makevars.win
 .quarto
 .claude
 docs
+scratch-space/*
