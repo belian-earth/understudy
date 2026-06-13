@@ -225,8 +225,14 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
       pos <- ifelse(sel <= 0.12 * N0, 4,
               ifelse(sel >= 0.88 * N0, 2,
               ifelse(difs[sel] >= att, 3, 1)))
-      graphics::text(sel, difs[sel], labels = lab[sel], pos = pos,
-                     offset = 0.5, cex = 0.65, col = "black")
+      # Dodge each label clear of its bubble: text() offset is in character
+      # widths, so scale it to the bubble radius (cex) plus a small gap. Applied
+      # per label since the offset differs by bubble size.
+      for (j in seq_along(sel)) {
+        i <- sel[j]
+        graphics::text(i, difs[i], labels = lab[i], pos = pos[j],
+                       offset = 0.6 * cexs[i] + 0.3, cex = 0.65, col = "black")
+      }
     }
   }
   invisible(x)
