@@ -16,9 +16,15 @@
 #'     difference-in-differences contribution, sized by its weight, against the
 #'     overall ATT (and its jackknife interval where defined). Shows whether the
 #'     estimate rests on a few units; the full donor pool is drawn, negligible-
-#'     weight units as small crosses. In the diagnostic panel the most
-#'     influential donors are labelled (a Cook's-distance-style flag, ranked by
-#'     leave-one-out pull on the ATT) in place of every axis tick.}
+#'     weight units as small crosses. When axis labels are suppressed (the
+#'     diagnostic panel), the most *influential* donors are labelled in place of
+#'     every tick, with a leader line to each. Influence is the leave-one-out
+#'     pull on the ATT, \eqn{\omega_i (d_i - \widehat{ATT}) / (1 - \omega_i)}
+#'     (a Cook's-distance analogue): it is large only when a donor is both
+#'     heavily weighted and far from the estimate, so it flags the units actually
+#'     driving the result, not the heaviest-weighted nor the most extreme in
+#'     isolation. A donor with an extreme effect but negligible weight is not
+#'     flagged, since the estimator has already discounted it.}
 #'   \item{`"weights"`}{the non-zero unit weights, largest first; the title
 #'     reports "Top N" when more units carry weight than are shown.}
 #' }
@@ -36,7 +42,9 @@
 #'   diagnostic), the conformal confidence level.
 #' @param id.n For the unit bubble plot when axis labels are suppressed (as in
 #'   the diagnostic panel), the number of most-influential donors to label,
-#'   ranked by their leave-one-out pull on the ATT.
+#'   ranked by their leave-one-out influence on the ATT (a Cook's-distance
+#'   analogue, \eqn{\omega_i (d_i - \widehat{ATT}) / (1 - \omega_i)}, combining
+#'   weight and deviation from the estimate). Set `0` to suppress labels.
 #' @param ... Passed to the underlying plot call.
 #' @return `x`, invisibly.
 #' @method plot sdid
@@ -221,10 +229,16 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
               ifelse(difs[sel] >= att, 3, 1)))
       # text() offset is in character units; scale it to the bubble radius (cex)
       # plus a small gap, per label.
+      lab_cex <- 0.65
       off <- 0.33 * cexs[sel] + 0.14
       cxy <- graphics::par("cxy")
-      lx <- sel + ifelse(pos == 4, off * cxy[1], ifelse(pos == 2, -off * cxy[1], 0))
-      ly <- difs[sel] + ifelse(pos == 3, off * cxy[2], ifelse(pos == 1, -off * cxy[2], 0))
+      # Leader endpoint stops just short of the label. The name's near edge sits
+      # at off * lab_cex character widths from the point (offset is in units of
+      # the label's own cex), so end the line a small gap inside that so it does
+      # not cut into the text.
+      d <- pmax(off * lab_cex - 0.2, 0)
+      lx <- sel + ifelse(pos == 4, d * cxy[1], ifelse(pos == 2, -d * cxy[1], 0))
+      ly <- difs[sel] + ifelse(pos == 3, d * cxy[2], ifelse(pos == 1, -d * cxy[2], 0))
       # Leader from each point to its label, drawn before the bubbles so the
       # marker masks the inner segment; the visible connector runs from the
       # bubble edge to the name and disambiguates clustered bubbles.
@@ -246,7 +260,7 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
     for (j in seq_along(sel)) {
       i <- sel[j]
       graphics::text(i, difs[i], labels = lab[i], pos = pos[j],
-                     offset = off[j], cex = 0.65, col = "black")
+                     offset = off[j], cex = lab_cex, col = "black")
     }
   }
   invisible(x)

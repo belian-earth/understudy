@@ -26,7 +26,9 @@ diagnostic), the conformal confidence level.}
 
 \item{id.n}{For the unit bubble plot when axis labels are suppressed (as in
 the diagnostic panel), the number of most-influential donors to label,
-ranked by their leave-one-out pull on the ATT.}
+ranked by their leave-one-out influence on the ATT (a Cook's-distance
+analogue, \eqn{\omega_i (d_i - \widehat{ATT}) / (1 - \omega_i)}, combining
+weight and deviation from the estimate). Set \code{0} to suppress labels.}
 
 \item{...}{Passed to the underlying plot call.}
 }
@@ -50,9 +52,15 @@ should straddle zero, the post-period traces the dynamic effect.}
 difference-in-differences contribution, sized by its weight, against the
 overall ATT (and its jackknife interval where defined). Shows whether the
 estimate rests on a few units; the full donor pool is drawn, negligible-
-weight units as small crosses. In the diagnostic panel the most
-influential donors are labelled (a Cook's-distance-style flag, ranked by
-leave-one-out pull on the ATT) in place of every axis tick.}
+weight units as small crosses. When axis labels are suppressed (the
+diagnostic panel), the most \emph{influential} donors are labelled in place of
+every tick, with a leader line to each. Influence is the leave-one-out
+pull on the ATT, \eqn{\omega_i (d_i - \widehat{ATT}) / (1 - \omega_i)}
+(a Cook's-distance analogue): it is large only when a donor is both
+heavily weighted and far from the estimate, so it flags the units actually
+driving the result, not the heaviest-weighted nor the most extreme in
+isolation. A donor with an extreme effect but negligible weight is not
+flagged, since the estimator has already discounted it.}
 \item{\code{"weights"}}{the non-zero unit weights, largest first; the title
 reports "Top N" when more units carry weight than are shown.}
 }
