@@ -135,12 +135,33 @@ conformal_band <- function(object, conf.level, score, target) {
   loo_sensitivity <- if (half > 0) max(abs(loo - half)) / half else NA_real_
 
   if (!off$achievable) {
-    cli::cli_warn(c(
-      "Requested {.val {conf.level}} confidence is not achievable with {n} pre-period{?s}.",
-      "i" = "Widest exact conformal level is {.val {round(off$level_achieved, 3)}} \\
-             ({score} score); returning that. Add pre-periods, lower {.arg conf.level}, \\
-             or use {.code score = \"absolute\"} for finer resolution."
-    ))
+    alpha <- 1 - conf.level
+    achieved <- round(off$level_achieved, 3)
+    if (sc$qtype == "signed") {
+      # Asymmetric scores resolve each tail at alpha/2, so they need ~twice the
+      # calibration residuals of a symmetric score. Point at the symmetric
+      # counterpart of the user's own score so studentization is preserved.
+      n_min <- ceiling(2 / alpha - 1)
+      symm <- if (grepl("normalized", score)) "normalized" else "absolute"
+      hint <- sprintf('score = "%s"', symm)
+      note <- if (symm == "normalized") " (keeps the studentization)" else ""
+      cli::cli_warn(c(
+        "Requested {.val {conf.level}} confidence is not achievable with {n} pre-period{?s} ({.val {score}} score).",
+        "i" = "The signed (asymmetric) score resolves each tail separately, so a two-sided \\
+               {.val {conf.level}} band needs at least {n_min} calibration residuals; you have {n}.",
+        "i" = "Returning the widest exact level, {.val {achieved}}. To reach {.val {conf.level}} \\
+               at this sample size use the symmetric {.code {hint}}{note}, or add \\
+               pre-periods / lower {.arg conf.level}."
+      ))
+    } else {
+      n_min <- ceiling(conf.level / alpha)
+      cli::cli_warn(c(
+        "Requested {.val {conf.level}} confidence is not achievable with {n} pre-period{?s} ({.val {score}} score).",
+        "i" = "A symmetric {.val {conf.level}} band needs at least {n_min} calibration \\
+               residuals; you have {n}. Returning the widest exact level, {.val {achieved}}.",
+        "i" = "Add pre-periods or lower {.arg conf.level}."
+      ))
+    }
   }
   if (off$support <= 2) {
     cli::cli_warn(c(
