@@ -1,8 +1,12 @@
 #' Plot a synthdid estimate
 #'
-#' Views of a fitted [sdid()], selected by `type`:
+#' Views of a fitted [sdid()], selected by `type`. The default is the
+#' `"diagnostic"` panel (as for [stats::plot.lm()]); pass `type` for a single
+#' focused view.
 #' \describe{
-#'   \item{`"trajectory"` (default)}{the observed treated average against the
+#'   \item{`"diagnostic"` (default)}{a 2x2 panel of trajectory, effect, units,
+#'     and weights, for a quick read on fit, validity, and influence.}
+#'   \item{`"trajectory"`}{the observed treated average against the
 #'     synthetic-control counterfactual over time, with the treatment onset
 #'     marked and the time weights `lambda` drawn as a ribbon along the bottom.}
 #'   \item{`"effect"`}{the per-period treatment effect (observed minus
@@ -13,16 +17,16 @@
 #'     overall ATT (and its jackknife interval where defined). Shows whether the
 #'     estimate rests on a few units.}
 #'   \item{`"weights"`}{the non-zero unit weights, largest first.}
-#'   \item{`"diagnostic"`}{a 2x2 panel of trajectory, effect, units, and weights,
-#'     for a quick read on fit, validity, and influence.}
 #' }
 #'
 #' All drawing uses base graphics, so results can be annotated with further base
-#' calls. Staggered-adoption fits are not supported here; use [event_study()].
+#' calls. For a single, presentation-ready figure, read off [augment()] and draw
+#' with ggplot2. Staggered-adoption fits are not supported here; use
+#' [event_study()].
 #'
 #' @param x A `sdid`.
-#' @param type One of `"trajectory"`, `"effect"`, `"units"`, `"weights"`, or
-#'   `"diagnostic"`.
+#' @param type One of `"diagnostic"`, `"trajectory"`, `"effect"`, `"units"`, or
+#'   `"weights"`.
 #' @param top For `type = "weights"`, the maximum number of units to show.
 #' @param conf.level For `type = "effect"` (and the effect panel of the
 #'   diagnostic), the conformal confidence level.
@@ -30,20 +34,25 @@
 #' @return `x`, invisibly.
 #' @method plot sdid
 #' @export
-plot.sdid <- function(x, type = c("trajectory", "effect", "units", "weights",
-                                  "diagnostic"),
+plot.sdid <- function(x, type = c("diagnostic", "trajectory", "effect",
+                                  "units", "weights"),
                       top = 20, conf.level = 0.9, ...) {
   abort_if_staggered(x, "plot")
   type <- rlang::arg_match(type)
   switch(type,
+    diagnostic = plot_diagnostic(x, top = top, conf.level = conf.level, ...),
     trajectory = plot_trajectory(x, ...),
     effect = plot_effect(x, conf.level = conf.level, ...),
     units = plot_units(x, ...),
-    weights = plot_weights(x, top = top, ...),
-    diagnostic = plot_diagnostic(x, top = top, conf.level = conf.level, ...)
+    weights = plot_weights(x, top = top, ...)
   )
   invisible(x)
 }
+
+# Modern qualitative accents (ColorBrewer Dark2): green for the data, orange for
+# the reference/estimate. Hardcoded to avoid a palette dependency.
+sdid_green <- "#1B9E77"
+sdid_orange <- "#D95F02"
 
 estimator_label <- function(x) {
   switch(attr(x, "estimator"),
@@ -81,11 +90,11 @@ plot_trajectory <- function(x, lambda.ribbon = TRUE, ...) {
   xt <- if (is.numeric(p$time)) p$time else seq_along(p$time)
   graphics::matplot(
     xt, cbind(p$treated, p$synthetic), type = "l", lty = c(1, 2),
-    col = c("black", "steelblue"), lwd = 2, xlab = "", ylab = "outcome",
+    col = c(sdid_green, sdid_orange), lwd = 2, xlab = "", ylab = "outcome",
     main = sprintf("%s: att = %.4g", estimator_label(x), as.numeric(x)), ...
   )
   graphics::legend("topright", c("Treated", "Synthetic control"),
-                   lty = c(1, 2), col = c("black", "steelblue"), lwd = 2,
+                   lty = c(1, 2), col = c(sdid_green, sdid_orange), lwd = 2,
                    bty = "n", cex = 0.8)
   ox <- onset_x(xt, T0)
   if (!is.na(ox)) graphics::abline(v = ox, lty = 3, col = "grey50")
@@ -98,7 +107,7 @@ plot_trajectory <- function(x, lambda.ribbon = TRUE, ...) {
       xs <- xt[seq_len(T0)]
       wbar <- if (length(xs) > 1) min(diff(sort(xs))) * 0.7 else 0.7
       graphics::rect(xs - wbar / 2, base, xs + wbar / 2, base + h * (lam / max(lam)),
-                     col = grDevices::adjustcolor("grey40", 0.4), border = NA)
+                     col = grDevices::adjustcolor(sdid_green, 0.35), border = NA)
     }
   }
   invisible(x)
@@ -110,16 +119,22 @@ plot_effect <- function(x, conf.level = 0.9, ...) {
                                 target = "effect"))
   T0 <- attr(x, "setup")$T0
   xt <- if (is.numeric(a$time)) a$time else seq_along(a$time)
+  ord <- order(xt)
   graphics::plot(
-    xt, a$.resid, type = "b", pch = 19, col = "black",
+    xt, a$.resid, type = "n",
     ylim = range(a$.conf.low, a$.conf.high, 0), xlab = "", ylab = "effect",
     main = sprintf("Per-period effect (%g%% conformal)", 100 * conf.level), ...
   )
-  graphics::arrows(xt, a$.conf.low, xt, a$.conf.high, angle = 90, code = 3,
-                   length = 0.03, col = "grey60")
+  # Conformal band as a shaded ribbon (the band is contiguous over time).
+  graphics::polygon(
+    c(xt[ord], rev(xt[ord])), c(a$.conf.low[ord], rev(a$.conf.high[ord])),
+    col = grDevices::adjustcolor(sdid_green, 0.18), border = NA
+  )
   graphics::abline(h = 0, lty = 2, col = "grey50")
   ox <- onset_x(xt, T0)
   if (!is.na(ox)) graphics::abline(v = ox, lty = 3, col = "grey50")
+  graphics::lines(xt[ord], a$.resid[ord], col = sdid_green, lwd = 2)
+  graphics::points(xt, a$.resid, pch = 19, cex = 0.7, col = sdid_green)
   invisible(x)
 }
 
@@ -155,13 +170,14 @@ plot_units <- function(x, labels = TRUE, negligible = 1e-3, ...) {
     seq_len(N0), difs, type = "n", xaxt = "n", xlab = "",
     ylab = "per-unit effect", main = "Unit contributions (size = weight)", ...
   )
-  graphics::abline(h = att, lwd = 1.5)
   se <- suppressWarnings(tryCatch(sqrt(vcov(x, method = "jackknife")[1, 1]),
                                   error = function(e) NA_real_))
   if (is.finite(se)) {
-    graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = "grey50")
+    graphics::abline(h = att + c(-1.96, 1.96) * se, lty = 2, col = sdid_orange)
   }
-  graphics::points(which(big), difs[big], cex = cexs[big], pch = 19)
+  graphics::abline(h = att, lwd = 1.5, col = sdid_orange)
+  graphics::points(which(big), difs[big], cex = cexs[big], pch = 21,
+                   bg = grDevices::adjustcolor(sdid_green, 0.6), col = sdid_green)
   graphics::points(which(!big), difs[!big], cex = 0.6, pch = 4,
                    col = grDevices::adjustcolor("grey", 0.5))
   if (labels) {
@@ -179,7 +195,8 @@ plot_weights <- function(x, top = 20, ...) {
   keep <- order(omega, decreasing = TRUE)[seq_len(min(top, sum(omega > 1e-10)))]
   graphics::barplot(
     rev(omega[keep]), names.arg = rev(labels[keep]), horiz = TRUE, las = 1,
-    cex.names = 0.7, xlab = "weight", main = "Unit weights (omega)", ...
+    cex.names = 0.7, xlab = "weight", main = "Unit weights (omega)",
+    col = grDevices::adjustcolor(sdid_green, 0.7), border = sdid_green, ...
   )
   invisible(x)
 }

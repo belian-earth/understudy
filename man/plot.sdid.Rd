@@ -6,7 +6,7 @@
 \usage{
 \method{plot}{sdid}(
   x,
-  type = c("trajectory", "effect", "units", "weights", "diagnostic"),
+  type = c("diagnostic", "trajectory", "effect", "units", "weights"),
   top = 20,
   conf.level = 0.9,
   ...
@@ -15,8 +15,8 @@
 \arguments{
 \item{x}{A \code{sdid}.}
 
-\item{type}{One of \code{"trajectory"}, \code{"effect"}, \code{"units"}, \code{"weights"}, or
-\code{"diagnostic"}.}
+\item{type}{One of \code{"diagnostic"}, \code{"trajectory"}, \code{"effect"}, \code{"units"}, or
+\code{"weights"}.}
 
 \item{top}{For \code{type = "weights"}, the maximum number of units to show.}
 
@@ -29,9 +29,13 @@ diagnostic), the conformal confidence level.}
 \code{x}, invisibly.
 }
 \description{
-Views of a fitted \code{\link[=sdid]{sdid()}}, selected by \code{type}:
+Views of a fitted \code{\link[=sdid]{sdid()}}, selected by \code{type}. The default is the
+\code{"diagnostic"} panel (as for \code{\link[stats:plot.lm]{stats::plot.lm()}}); pass \code{type} for a single
+focused view.
 \describe{
-\item{\code{"trajectory"} (default)}{the observed treated average against the
+\item{\code{"diagnostic"} (default)}{a 2x2 panel of trajectory, effect, units,
+and weights, for a quick read on fit, validity, and influence.}
+\item{\code{"trajectory"}}{the observed treated average against the
 synthetic-control counterfactual over time, with the treatment onset
 marked and the time weights \code{lambda} drawn as a ribbon along the bottom.}
 \item{\code{"effect"}}{the per-period treatment effect (observed minus
@@ -42,11 +46,11 @@ difference-in-differences contribution, sized by its weight, against the
 overall ATT (and its jackknife interval where defined). Shows whether the
 estimate rests on a few units.}
 \item{\code{"weights"}}{the non-zero unit weights, largest first.}
-\item{\code{"diagnostic"}}{a 2x2 panel of trajectory, effect, units, and weights,
-for a quick read on fit, validity, and influence.}
 }
 }
 \details{
 All drawing uses base graphics, so results can be annotated with further base
-calls. Staggered-adoption fits are not supported here; use \code{\link[=event_study]{event_study()}}.
+calls. For a single, presentation-ready figure, read off \code{\link[=augment]{augment()}} and draw
+with ggplot2. Staggered-adoption fits are not supported here; use
+\code{\link[=event_study]{event_study()}}.
 }
