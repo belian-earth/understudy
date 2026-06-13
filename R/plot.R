@@ -199,21 +199,15 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
   # Neutral dotted ATT reference: the bubbles are a distinct series, not the
   # treated/counterfactual pair, so this does not borrow the orange.
   graphics::abline(h = att, lty = 3, lwd = 1.5, col = "black")
-  graphics::points(which(big), difs[big], cex = cexs[big], pch = 21,
-                   bg = grDevices::adjustcolor(sdid_blue, 0.6), col = sdid_blue)
-  graphics::points(which(!big), difs[!big], cex = 0.6, pch = 4,
-                   col = grDevices::adjustcolor("grey", 0.5))
-  if (labels) {
-    # gap.axis = -1 forces every label; base R otherwise thins long names that
-    # would overlap.
-    graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55,
-                   gap.axis = -1)
-  } else if (id.n > 0) {
-    # Compact labelling (the diagnostic panel): flag only the most influential
-    # donors instead of every axis tick. Influence is the leave-one-out pull on
-    # the ATT, omega_i (dif_i - att) / (1 - omega_i): a Cook's-distance analogue
-    # that is large only when a donor is both heavily weighted and far from the
-    # ATT. The label sits on the side away from the ATT line to clear the cloud.
+
+  # Compact labelling (the diagnostic panel): flag only the most influential
+  # donors instead of every axis tick. Influence is the leave-one-out pull on
+  # the ATT, omega_i (dif_i - att) / (1 - omega_i): a Cook's-distance analogue
+  # that is large only when a donor is both heavily weighted and far from the
+  # ATT. Placement and leader lines are computed here so the leaders can be
+  # drawn under the bubbles.
+  sel <- integer(0)
+  if (!labels && id.n > 0) {
     infl <- om * (difs - att) / pmax(1 - om, 1e-8)
     cand <- which(big)
     k <- min(id.n, length(cand))
@@ -225,14 +219,34 @@ plot_units <- function(x, labels = TRUE, id.n = 3, negligible = 1e-3, ...) {
       pos <- ifelse(sel <= 0.12 * N0, 4,
               ifelse(sel >= 0.88 * N0, 2,
               ifelse(difs[sel] >= att, 3, 1)))
-      # Dodge each label clear of its bubble: text() offset is in character
-      # widths, so scale it to the bubble radius (cex) plus a small gap. Applied
-      # per label since the offset differs by bubble size.
-      for (j in seq_along(sel)) {
-        i <- sel[j]
-        graphics::text(i, difs[i], labels = lab[i], pos = pos[j],
-                       offset = 0.35 * cexs[i] + 0.15, cex = 0.65, col = "black")
-      }
+      # text() offset is in character units; scale it to the bubble radius (cex)
+      # plus a small gap, per label.
+      off <- 0.33 * cexs[sel] + 0.14
+      cxy <- graphics::par("cxy")
+      lx <- sel + ifelse(pos == 4, off * cxy[1], ifelse(pos == 2, -off * cxy[1], 0))
+      ly <- difs[sel] + ifelse(pos == 3, off * cxy[2], ifelse(pos == 1, -off * cxy[2], 0))
+      # Leader from each point to its label, drawn before the bubbles so the
+      # marker masks the inner segment; the visible connector runs from the
+      # bubble edge to the name and disambiguates clustered bubbles.
+      graphics::segments(sel, difs[sel], lx, ly, col = "grey55", lwd = 0.6)
+    }
+  }
+
+  graphics::points(which(big), difs[big], cex = cexs[big], pch = 21,
+                   bg = grDevices::adjustcolor(sdid_blue, 0.6), col = sdid_blue)
+  graphics::points(which(!big), difs[!big], cex = 0.6, pch = 4,
+                   col = grDevices::adjustcolor("grey", 0.5))
+
+  if (labels) {
+    # gap.axis = -1 forces every label; base R otherwise thins long names that
+    # would overlap.
+    graphics::axis(1, at = seq_len(N0), labels = lab, las = 2, cex.axis = 0.55,
+                   gap.axis = -1)
+  } else if (length(sel) > 0) {
+    for (j in seq_along(sel)) {
+      i <- sel[j]
+      graphics::text(i, difs[i], labels = lab[i], pos = pos[j],
+                     offset = off[j], cex = 0.65, col = "black")
     }
   }
   invisible(x)
