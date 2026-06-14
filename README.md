@@ -22,8 +22,7 @@ interface. Beyond the core estimator it adds:
   dynamic effects (`event_study()`);
 - **conformal inference** for the per-period counterfactual
   (`augment()`, `conformal_test()`), valid with a single treated unit;
-- **two covariate-adjustment methods** (`projected`, the Kranz default,
-  and `optimized`).
+- **two covariate-adjustment methods** (`projected`, and `optimized`).
 
 Point estimates are validated to match the reference implementations
 exactly: the R packages
